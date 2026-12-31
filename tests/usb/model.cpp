@@ -53,6 +53,7 @@ static void pass(ns step) {                         // the time goes on, and wha
     now = until;
     if (now >= end_of_case) finish();
 }
+static u32 mail;                                    // the last word that went to the firmware
 static u32 micros(void) { pass(150); return (clock_begin + now) / US; }     // one look at a register of the chip: about 150 ns
 static void rest(u32 us) { pass(us * US); }
 
@@ -586,7 +587,7 @@ static u32 reg_read(u32 a) {
         switch (a & 0x1F) { case 0: return ch.character; case 4: return ch.split; case 8: return ch.happened; case 0x10: return ch.size; case 0x14: return ch.memory; }
     }
     switch (a) {
-    case MAILBOX: return 8;
+    case MAILBOX: return mail;                      // the firmware gives the same word back
     case MAILBOX + 0x18: case MAILBOX + 0x38: return 0;
     case R_RESET: return powered ? 1u << 31 | (now < flush_until ? core_reset_until : 0) : 0;
     case R_AHB: return ahb; case R_CONFIG: return config; case R_HOST: return host; case R_CLOCKS: return 0;
@@ -608,6 +609,7 @@ static void reg_write(u32 a, u32 v) {
     }
     switch (a) {
     case MAILBOX + 0x20: {                          // the address of a message: its low 32 bits, 16 byte aligned, and channel 8 for the firmware
+        mail = v;
         u64 close = (u64)near, p = (close & ~0xFFFFFFFFul) | (v & ~15u);
         if (p > close + 0x80000000ul) p -= 0x100000000ul;
         if (p + 0x80000000ul < close) p += 0x100000000ul;

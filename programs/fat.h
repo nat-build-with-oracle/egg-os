@@ -9,10 +9,10 @@ static u32 two(const u8 *p) { return p[0] | p[1] << 8; }
 static u32 four(const u8 *p) { return two(p) | two(p + 2) << 16; }
 
 static int fat_on(void) {
-    sd_read(0, shelf);                              // MBR
+    sd_read(at = 0, shelf);                         // MBR
     disk.first = four(shelf + 446 + 8);             // partition 1 begins here
     if (two(shelf + 510) != 0xAA55 || !disk.first) return 0;
-    sd_read(disk.first, shelf);                     // its boot sector
+    sd_read(at = disk.first, shelf);                // its boot sector
     disk.per = shelf[13];                           // blocks in a cluster
     disk.fat = disk.first + two(shelf + 14);        // the FAT begins here
     disk.fats = shelf[16];                          // how many copies of it
@@ -21,7 +21,7 @@ static int fat_on(void) {
     disk.root = four(shelf + 44);                   // the root directory
     disk.info = two(shelf + 48);                    // FSInfo, the block with the count of free clusters. 0 or 0xFFFF: there is none
     disk.info = disk.info && disk.info != 0xFFFF ? disk.first + disk.info : 0;
-    if (!disk.per || !disk.length) return 0;        // not FAT32
+    if (!disk.per || !disk.length || two(shelf + 22)) return 0;        // not FAT32
     disk.last = 1 + (four(shelf + 32) - (disk.data - disk.first)) / disk.per;
     return 1;
 }
@@ -110,7 +110,7 @@ static int put_file(const char *name, const void *from, u32 size) {
     e->high = first >> 16; e->low = first; e->size = size;
     sd_write(at, shelf);                            // 2: the entry, at the end. From here on the new text counts
     if (next(1) & PROPERLY) set_free(old);          // 3: what it had before is free again
-    if (disk.info) sd_read(disk.info, shelf);       // the count of free clusters: nobody knows it now
+    if (disk.info) sd_read(at = disk.info, shelf);  // the count of free clusters: nobody knows it now
     if (disk.info && four(shelf) == 0x41615252) {   // it is really that block
         for (int i = 488; i < 496; i++) shelf[i] = 0xFF;
         sd_write(disk.info, shelf);

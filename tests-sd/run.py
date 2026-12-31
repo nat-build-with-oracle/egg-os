@@ -318,7 +318,7 @@ def _(sd): return cuts(sd, [("d", "sub"), ("v", "dir", "sub")], may_be_two=True,
 
 BREAKS = [
     ("no pause between the writes to the registers", "sd.h", [("static void spaced(void) { rest(70); }", "static void spaced(void) { }")]),
-    ("the bits in INTERRUPT are not written back", "sd.h", [("INTERRUPT = INTERRUPT;", "")]),
+    ("the bits in INTERRUPT are not written back", "sd.h", [("SD_INTERRUPT = SD_INTERRUPT;", "")]),
     ("COMMAND before ARGUMENT", "sd.h", [("ARGUMENT = argument; spaced(); COMMAND = code; spaced();", "COMMAND = code; spaced(); ARGUMENT = argument; spaced();")]),
     ("it does not wait until the clock is stable", "sd.h", [("while (!(CONTROL1 & 2)) {}", ""), ("while (!(CONTROL1 & 2) && micros() - begin < 200000) {}", "")]),
     ("the interrupt bits are not let through (SHOWN)", "sd.h", [("SHOWN = 0xFFFFFFFF;", "")]),
@@ -326,7 +326,7 @@ BREAKS = [
     ("the card gets no first clocks", "sd.h", [("CONTROL1 |= 4; rest(2000);", "CONTROL1 |= 4;")]),
     ("every card counts in blocks", "sd.h", [("unit = r >> 30 & 1 ? 1 : 512;", "unit = 1;")]),
     ("the WiFi chip stays on the controller", "sd.h", [("GPFSEL(3) &= ~(0x3FFFF << 12);", "")]),
-    ("DATA is read before the data is there", "sd.h", [("while (!(INTERRUPT & 0x20)) {}", ""), ("if (!comes(0x20)) return 0;", "")]),
+    ("DATA is read before the data is there", "sd.h", [("while (!(SD_INTERRUPT & 0x20)) {}", ""), ("if (!comes(0x20)) return 0;", "")]),
     ("a write does not wait for its end, and the next command does not look", "sd.h", [("while (STATUS & 3) {}", ""), ("for (u32 begin = micros(); STATUS & 3; )", "for (u32 begin = micros(); 0; )")]),
     ("only the first copy of the FAT is written", "fat.h", [("for (u32 k = 0; k < disk.fats; k++) sd_write(held", "for (u32 k = 0; k < 1; k++) sd_write(held")]),
     ("the entry before the text (fat.h)", "fat.h", [("sd_write(at, shelf);                            // 2", "// 2"), ("do if (++c > disk.last) return 0; while (next(c));", "do if (++c > disk.last - 3) return 0; while (next(c));")]),

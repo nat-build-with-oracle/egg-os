@@ -107,11 +107,16 @@ brew install qemu llvm lld just
 sudo apt install qemu-system-arm clang lld llvm dosfstools mtools just
 
 git clone https://github.com/nat-build-with-oracle/egg-os && cd egg-os
-just prove        # build ทุกโปรแกรม แล้วทดสอบในเครื่องจำลอง ราว 1 นาที
+just prove        # build ทุกโปรแกรม แล้วทดสอบในเครื่องจำลอง หลายนาที
+just models       # USB hub, keyboard, LAN adapter และ SD card ที่เสีย จำลองบนคอมพิวเตอร์
 just screen 7     # OS v1 ในหน้าต่าง พิมพ์คำสั่งใน Terminal
 ```
 
 ไม่มี `just` ก็ได้: `python3 programs/pi.py prove`
+
+**มีบอร์ดจริง?** เริ่มจาก `just card 0` copy ไฟล์ลง SD card เปิดเครื่อง ถ่ายรูปจอหนึ่งรูป แล้วโพสต์ใน [issue 1](https://github.com/nat-build-with-oracle/egg-os/issues/1) โปรแกรมนี้ตรวจทุกส่วนของบอร์ดและไม่เขียนการ์ด
+
+![จอของโปรแกรมตรวจบอร์ด ในเครื่องจำลอง](pictures/00-check.png)
 
 ## หลักสูตร
 

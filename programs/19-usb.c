@@ -9,9 +9,10 @@ static u32 slow;                                    // bit 17 of a channel: the 
 
 static void power_on(void) {                        // ask the firmware for the power of the USB controller
     static volatile u32 ask[8] BUFFER = { sizeof ask, 0, 0x28001, 8, 8, 3, 3, 0 };   // device 3 = USB; 3 = on, and wait
-    while (REG(MAILBOX + 0x38) & 0x80000000) {}
+    u32 begin = micros();                           // a second at most for the firmware
+    while (REG(MAILBOX + 0x38) & 0x80000000 && micros() - begin < 1000000) {}
     REG(MAILBOX + 0x20) = (u32)(u64)ask | 8;
-    while (REG(MAILBOX + 0x18) & 0x40000000) {}
+    while (REG(MAILBOX + 0x18) & 0x40000000 && micros() - begin < 1000000) {}
     (void)REG(MAILBOX);
 }
 
@@ -21,7 +22,8 @@ static u32 transfer(u32 endpoint, u32 in, u32 pid, void *data, u32 n) {     // t
     REG(SIZE) = pid << 29 | packets << 19 | (in ? packets * packet : n);
     REG(MEMORY) = (u32)(u64)data | 0xC0000000;      // the controller reads and writes RAM itself, with bus addresses
     REG(CHANNEL) = 1u << 31 | address << 22 | 1 << 20 | (endpoint ? 3 : 0) << 18 | in << 15 | endpoint << 11 | slow | packet;
-    while (!(REG(HAPPENED) & 2)) {}                 // until the channel has halted
+    for (u32 begin = micros(); !(REG(HAPPENED) & 2); )                      // until the channel has halted
+        if (micros() - begin > 1000000) return 0;   // unplugged: it never does
     return REG(HAPPENED) & 1;
 }
 static int control(u32 type, u32 request, u32 value, void *data, u32 n) {

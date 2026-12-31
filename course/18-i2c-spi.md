@@ -33,6 +33,9 @@ Loop 5 Bus และอุปกรณ์ · [← 17 System call](17-system-call
          register 0                   เลือกค่าที่จะอ่าน
               │
               ▼
+        STOP, START                   จบการเขียน แล้วเริ่มการอ่าน
+              │
+              ▼
       address 0x48, R
               │
               ▼

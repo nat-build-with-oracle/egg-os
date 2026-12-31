@@ -168,7 +168,7 @@ checksum ของ TCP เป็นผลบวก 16 bit ความเสี�
 
 ### 20.1 USB LAN adapter
 
-[programs/net-usb.h:105](../programs/net-usb.h#L105)
+[programs/net-usb.h:112](../programs/net-usb.h#L112)
 
 ```c
 if (p[5] == 2 && p[6] == 6) ecm = 1;

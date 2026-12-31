@@ -1,7 +1,6 @@
 """The real programs/net-usb.h, unchanged, against a model of the USB of the board and of LAN adapters (adapter.h). On this PC, no board.
     python3 tests/run.py lan                 one line for each case
     python3 tests/run.py lan broken [FILE]   break a copy in many places: does the model notice each one?
-    python3 tests/run.py lan mended [FILE]   the mends that we propose, in a copy
     python3 tests/run.py lan with FILE       another net-usb.h
 The controller is the one of ../usb/model.cpp. It needs a C++ compiler: clang++, or the one that CXX names. COUNTS=1 shows what the adapter counted"""
 import importlib.util, os, pathlib, subprocess, sys, tempfile
@@ -36,33 +35,6 @@ BROKEN = [
     ("bulk packets are sent again from the start after no room", "if (taken) pid = next_pid(0), data = (u8 *)data + taken * packet, n -= taken * packet;", ""),
 ]
 
-# What we propose for net-usb.h
-MENDS = [
-    ("a packet of a frame that got lost: send it again, as with no room", "for (u32 begin = micros(); ; rest(20)) {", "for (u32 begin = micros(), errors = 0; ; rest(20)) {"),
-    (None, "        if (in || kind == BY_INTERRUPT ||",
-     """        int lost = !in && kind == BY_BULK && HAPPENED(0) & 0x80 && !(HAPPENED(0) & 8) && ++errors < 3;      // USB 2.0, 10.2.6: up to three tries
-        if (!lost && (in || kind == BY_INTERRUPT ||"""),
-    (None, "|| micros() - begin > 500000) return 0;", "|| micros() - begin > 500000)) return 0;"),
-    ("a bulk endpoint that has halted: wake it", "static u32 bulk_in, bulk_out,", "static u32 packet_0, bulk_in, bulk_out,"),
-    (None, "u32 bulk_packet = packet; packet = first;", "u32 bulk_packet = packet; packet = packet_0 = first;"),
-    (None, "static int send_bulk(void *data, u32 n) {",
-     """static void wake(u32 endpoint) {                    // after STALL an endpoint stays halted until CLEAR_FEATURE, and begins again with DATA0
-    u32 bulk_packet = packet; packet = packet_0;
-    control(0x02, 1, 0, endpoint, 0, 0);
-    packet = bulk_packet;
-}
-static int send_bulk(void *data, u32 n) {"""),
-    (None, "    pid_out = next_pid(0);                          // also", "    if (!done && HAPPENED(0) & 8) { wake(bulk_out); pid_out = DATA0; return 0; }\n    pid_out = next_pid(0);                          // also"),
-    (None, "    pid_in = next_pid(1);                           // also", "    if (HAPPENED(1) & 8) { wake(0x80 | bulk_in); pid_in = DATA0; return 0; }\n    pid_in = next_pid(1);                           // also"),
-    ("the rest of a frame that broke off is not a frame", "    static int open;\n", "    static int open, torn;\n"),
-    (None, "    if (!(HAPPENED(1) & 1)) return 0;\n    u32 left = SIZE(1) & 0x7FFFF;                   // what was asked for and did not come\n",
-     """    u32 left = SIZE(1) & 0x7FFFF;                   // what was asked for and did not come
-    if (!(HAPPENED(1) & 1)) { torn |= left < FRAME; return 0; }      // some packets had arrived: the next transfer brings only the rest
-    if (torn) { torn = 0; return 0; }
-"""),
-]
-
-
 def build(folder, text):
     """The model with this net-usb.h. It lies in a folder without pi.h, so the compiler finds that of ../usb"""
     (folder / "net-usb.h").write_text(text)
@@ -79,16 +51,11 @@ usb.build = build                                   # usb.run() and the rest are
 
 def main(argv):
     file = pathlib.Path(argv[1]) if len(argv) == 2 else programs / "net-usb.h"
-    if len(argv) > 2 or argv and argv[0] not in ("with", "mended", "broken"):
+    if len(argv) > 2 or argv and argv[0] not in ("with", "broken"):
         sys.exit(__doc__)
     text = file.read_text()
     with tempfile.TemporaryDirectory() as t:
         folder = pathlib.Path(t)
         if argv and argv[0] == "broken":
             return usb.noticed(text, folder, BROKEN, "net-usb.h")
-        if argv and argv[0] == "mended":
-            for name, old, new in MENDS:
-                text = usb.change(text, old, new)
-                if name:
-                    print("mend: ", name)
         return usb.run(text, folder)

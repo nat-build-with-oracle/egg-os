@@ -207,7 +207,7 @@ static void usb_lines(void) {
 #include "fat.h"
 static volatile struct { u32 steps, big, last, bare, type, first, blocks; char name[12]; } card;
 
-static int went_well(u32 command) { return COMMAND >> 24 == command && !(INTERRUPT & 0x8000); }     // the last command was this one, no error
+static int went_well(u32 command) { return COMMAND >> 24 == command && !(SD_INTERRUPT & 0x8000); }     // the last command was this one, no error
 static void card_part(void) {
     sd_on();
     if (!went_well(16) || (RESPONSE >> 9 & 15) != 4) return;                // CMD16 is the last of sd_on. 4: chosen, ready for data

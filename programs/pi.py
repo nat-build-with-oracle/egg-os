@@ -434,13 +434,13 @@ static u32 played(u32 c) {                          // one look at a running cha
         left(c, take, 0, take);                     // the bytes are those that the controller has fetched, not those that went: useless
         return take < packets ? 0x62 : 3;
     }
-    if (ep == 1 && in) {                            // nothing yet; a transfer that breaks off after one packet; a frame of 1024; one of 1514
-        static const u32 frames[] = { 1024, 1514 };
+    if (ep == 1 && in) {                            // nothing yet; a transfer that breaks off after one packet; its rest, which is no frame; one of 1024; one of 1514
+        static const u32 frames[] = { 700, 1024, 1514 };
         u32 turn = ins++;
         if (turn < 3) return 0;
         if (pid != t_in) { say("wrong pid in\n"); t_in ^= 2; return 0x402; }
         if (turn == 3) { t_in ^= 2; left(c, 1, 512, 1); return 0x82; }
-        if (turn > 5) return 0;
+        if (turn > 6) return 0;
         u32 size = frames[turn - 4], packets = size / 512 + 1;
         for (u32 i = 0; i < size; i++) data[i] = i * 7 + size;
         if (packets & 1) t_in ^= 2;
@@ -850,7 +850,7 @@ def check(pi):                                              # 00: everything in 
         finally: here, work = was
     short = [("run(usb_part, 25000)", "run(usb_part, 3000)"), ("run(card_part, 5000)", "run(card_part, 2000)")]; silent = "NOT the firmware is silent"; nowhere = "0x01000000"             # RAM, where nobody answers
     expect("a firmware that is silent", report(changed(pi=[("MAILBOX = 0x3F00B880", "MAILBOX = " + nowhere)]), card), board=silent, memory=silent, clock=silent, screen=silent, heat=silent, power=silent, speed="NOT the firmware", usb="NOT nothing that answers", **{"": "NOT no power for USB"})
-    expect("controllers that are silent", report(changed(pi=[("EMMC = 0x3F300000", "EMMC = " + nowhere), ("USB = 0x3F980000", "USB = 0x01100000")], check=short), card), card="NOT no card or no answer", usb="NOT not finished", **unread)
+    expect("controllers that are silent", report(changed(pi=[("EMMC = 0x3F300000", "EMMC = " + nowhere), ("USB = 0x3F980000", "USB = 0x01100000")], check=short), card), card="NOT no card or no answer", usb="NOT not finished", **{"": "NOT the USB controller does not answer"}, **unread)
     expect("controllers that are not there", report(changed(pi=[("EMMC = 0x3F300000", "EMMC = 0x80000000"), ("USB = 0x3F980000", "USB = 0x80000000")]), card), card="NOT fault 37 at 800000", usb="NOT fault 37 at 800000", **unread)
     lies = "if (tag == 0x30046) got[0] = 0x50005; if (tag == 0x30006) got[1] = 85000; if (tag == 0x10002) got[0] = 0xa01041; return ok;"
     expect("a bad day", report(changed(pi=[("REG(0x3F003004)", f"REG({nowhere})")], check=[*short, ("got[1] = m[6]; return ok;", "got[1] = m[6]; " + lies)]), card), timer="NOT the system timer stands", card="NOT no card or no answer", usb="NOT not finished", heat="NOT 85.0 C, too hot", power="NOT 5 V too low now, 50005", speed="NOT the ARM is slowed down now", board="NOT a01041 is no Pi 3 we know", **unread)

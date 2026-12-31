@@ -786,7 +786,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
 **Code**
 
-- 8.1 [sd.h:52](programs/sd.h#L52)
+- 8.1 [sd.h:53](programs/sd.h#L53)
 
   ```
   command(0x00000000, 0);
@@ -797,12 +797,12 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
   } while (!(r >> 31));
   …
   r = command(0x03020000, 0) & 0xFFFF0000;
-  command(0x07030000, r);
+  rca = r; command(0x07030000, r);
   ```
 
   byte บนสุดคือหมายเลข command: `0x08020000` คือ CMD8 `0x29020000` คือ ACMD41 วนจน bit 31 ของคำตอบเป็น 1 คือ card พร้อม แล้ว CMD3 ให้ RCA และ CMD7 เลือก card
 
-- 8.2 [sd.h:67](programs/sd.h#L67)
+- 8.2 [sd.h:68](programs/sd.h#L68)
 
   ```
   command(0x11220010, block * unit);
@@ -813,16 +813,16 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
   `0x11220010` คือ CMD17 argument คือ block ที่ต้องการ `comes` รอ bit ที่บอก ไม่เกิน 1 วินาที และตอบ 0 ถ้าเกิด error `0x20` คือข้อมูลมาแล้ว จากนั้นอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte `comes(2)` คือรับครบและ checksum ถูก
 
-- 8.3 [sd.h:74](programs/sd.h#L74)
+- 8.3 [sd.h:75](programs/sd.h#L75)
 
   ```
   command(0x18220000, block * unit);
   if (!comes(0x10)) return 0;
   for (int i = 0; i < 128; i++) DATA = w[i];
-  return comes(2);
+  if (!comes(2)) return 0;
   ```
 
-  `0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `comes(2)` คือ card เก็บข้อมูลเสร็จแล้ว
+  `0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `comes(2)` คือ card ไม่ยุ่งแล้ว จากนั้นโค้ดถามสถานะด้วย CMD13 ว่าเก็บได้จริงไหม
 
 **To do**
 
@@ -876,7 +876,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 - 9.1 [fat.h:12](programs/fat.h#L12)
 
   ```
-  sd_read(0, shelf);
+  sd_read(at = 0, shelf);
   disk.first = four(shelf + 446 + 8);
   if (two(shelf + 510) != 0xAA55 || !disk.first) return 0;
   ```
@@ -1713,6 +1713,9 @@ User program ทำงานที่ EL0 และขอให้ kernel ทำ
          register 0                   เลือกค่าที่จะอ่าน
               │
               ▼
+        STOP, START                   จบการเขียน แล้วเริ่มการอ่าน
+              │
+              ▼
       address 0x48, R
               │
               ▼
@@ -1807,7 +1810,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
   ┌──────────►│
   │           ▼
   │      interrupt IN             19.3 HID
-  │           │                       ถามตามรอบเวลาที่อุปกรณ์กำหนด
+  │           │                       ถามทุก 10 ms
   │           ▼
   │     report 8 byte                 byte 0 = Shift, Ctrl, Alt
   │           │                       byte 2-7 = key ที่กดอยู่
@@ -1818,7 +1821,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Code**
 
-- 19.1 [19-usb.c:37](programs/19-usb.c#L37)
+- 19.1 [19-usb.c:39](programs/19-usb.c#L39)
 
   ```
   REG(CONFIG) |= 1 << 29; rest(50000);
@@ -1832,7 +1835,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   `1 << 29` ให้ DWC2 เป็นฝั่ง host `1 << 5` ให้อ่านเขียน RAM เอง (DMA) รอ bit 0 ของ PORT คือมีอุปกรณ์เสียบ แล้วสั่ง port reset ด้วย `1 << 8` นาน 50 ms อุปกรณ์จะตอบที่ address 0
 
-- 19.2 [19-usb.c:55](programs/19-usb.c#L55)
+- 19.2 [19-usb.c:57](programs/19-usb.c#L57)
 
   ```
   control(0x80, 6, 0x100, d, 8);
@@ -1846,7 +1849,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   ค่าที่สองคือ request: 6 คือ GET_DESCRIPTOR `0x100` ถามอุปกรณ์ `0x200` ถาม configuration, 5 คือ SET_ADDRESS, 9 คือ SET_CONFIGURATION หลังจากนี้อุปกรณ์จึงเริ่มทำงาน
 
-- 19.3 [19-usb.c:73](programs/19-usb.c#L73)
+- 19.3 [19-usb.c:75](programs/19-usb.c#L75)
 
   ```
   if (!transfer(1, 1, pid, now, 8)) continue;
@@ -1907,7 +1910,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Code**
 
-- 20.1 [net-usb.h:105](programs/net-usb.h#L105)
+- 20.1 [net-usb.h:112](programs/net-usb.h#L112)
 
   ```
   if (p[5] == 2 && p[6] == 6) ecm = 1;

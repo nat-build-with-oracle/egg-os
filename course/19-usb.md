@@ -38,7 +38,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
   ┌──────────►│
   │           ▼
   │      interrupt IN             19.3 HID
-  │           │                       ถามตามรอบเวลาที่อุปกรณ์กำหนด
+  │           │                       ถามทุก 10 ms
   │           ▼
   │     report 8 byte                 byte 0 = Shift, Ctrl, Alt
   │           │                       byte 2-7 = key ที่กดอยู่
@@ -123,7 +123,7 @@ byte 0 bit 1 คือ Shift ซ้าย bit 5 คือ Shift ขวา ถ้
 
 ### 19.1 Host controller
 
-[programs/19-usb.c:37](../programs/19-usb.c#L37)
+[programs/19-usb.c:39](../programs/19-usb.c#L39)
 
 ```c
 REG(CONFIG) |= 1 << 29; rest(50000);
@@ -139,7 +139,7 @@ REG(PORT) = 1 << 12; rest(20000);
 
 ### 19.2 Enumeration
 
-[programs/19-usb.c:55](../programs/19-usb.c#L55)
+[programs/19-usb.c:57](../programs/19-usb.c#L57)
 
 ```c
 control(0x80, 6, 0x100, d, 8);
@@ -155,7 +155,7 @@ control(0x00, 9, d[5], 0, 0);
 
 ### 19.3 HID
 
-[programs/19-usb.c:73](../programs/19-usb.c#L73)
+[programs/19-usb.c:75](../programs/19-usb.c#L75)
 
 ```c
 if (!transfer(1, 1, pid, now, 8)) continue;

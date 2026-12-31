@@ -11,6 +11,13 @@ _list:
 prove *numbers:
     @python3 -I programs/pi.py prove {{ numbers }}
 
+# What QEMU does not have, as models on this computer: hubs, slow keyboards, LAN adapters, a card that fails
+[group('programs')]
+models:
+    @python3 tests/run.py usb
+    @python3 tests/run.py lan
+    @python3 tests-sd/run.py
+
 # One program; this terminal is its serial line: just run 6, then type. Stop: Ctrl-A, then X
 [group('programs')]
 run number:

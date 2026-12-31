@@ -45,8 +45,11 @@ static int doubt(void) {
 static void in_order(int yes) { if (!doubt()) set(1, yes ? next(1) | PROPERLY : next(1) & ~PROPERLY); }
 
 static u32 take(void) {                             // a free cluster, marked as the end of a chain; 0: the card is full
-    for (u32 c = 2; c <= disk.last; c++)
+    static u32 c = 1;                               // the last one that was taken: the search goes on behind it, once around the card
+    for (u32 n = 2; n <= disk.last; n++) {
+        c = good(c + 1) ? c + 1 : 2;
         if (!next(c)) { set(c, 0x0FFFFFFF); return c; }
+    }
     return 0;
 }
 static void give_back(u32 c) {                      // the whole chain. A circle ends too: it comes to a cluster that is 0 by now
@@ -371,6 +374,8 @@ static const char *load(const char *path, u8 *into, u32 limit, u32 *size) {
     struct chain c;
     if (left > limit) return "too big";
     *size = left;
+    for (begin(&c, cluster_of(&from.it.e)); c.now; follow(&c)) {}            // the whole chain first: a circle is seen before a byte is believed
+    if (c.broken) return "broken chain";
     for (begin(&c, cluster_of(&from.it.e)); c.now && left; follow(&c))
         for (u32 k = 0; k < disk.per && left; k++) {
             u32 n = left < 512 ? left : 512;

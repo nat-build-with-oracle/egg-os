@@ -112,7 +112,7 @@ CMD17 อ่าน 1 block: รอจนข้อมูลมา แล้วอ
 
 ### 8.1 Initialize
 
-[programs/sd.h:52](../programs/sd.h#L52)
+[programs/sd.h:53](../programs/sd.h#L53)
 
 ```c
 command(0x00000000, 0);
@@ -123,14 +123,14 @@ do {
 } while (!(r >> 31));
 …
 r = command(0x03020000, 0) & 0xFFFF0000;
-command(0x07030000, r);
+rca = r; command(0x07030000, r);
 ```
 
 byte บนสุดคือหมายเลข command: `0x08020000` คือ CMD8 `0x29020000` คือ ACMD41 วนจน bit 31 ของคำตอบเป็น 1 คือ card พร้อม แล้ว CMD3 ให้ RCA และ CMD7 เลือก card
 
 ### 8.2 Read block
 
-[programs/sd.h:67](../programs/sd.h#L67)
+[programs/sd.h:68](../programs/sd.h#L68)
 
 ```c
 command(0x11220010, block * unit);
@@ -143,16 +143,16 @@ return comes(2);
 
 ### 8.3 Write block
 
-[programs/sd.h:74](../programs/sd.h#L74)
+[programs/sd.h:75](../programs/sd.h#L75)
 
 ```c
 command(0x18220000, block * unit);
 if (!comes(0x10)) return 0;
 for (int i = 0; i < 128; i++) DATA = w[i];
-return comes(2);
+if (!comes(2)) return 0;
 ```
 
-`0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `comes(2)` คือ card เก็บข้อมูลเสร็จแล้ว
+`0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `comes(2)` คือ card ไม่ยุ่งแล้ว จากนั้นโค้ดถามสถานะด้วย CMD13 ว่าเก็บได้จริงไหม
 
 ## รันดู
 

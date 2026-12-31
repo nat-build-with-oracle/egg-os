@@ -1,7 +1,6 @@
 """The real programs/usb.h and 19-keyboard.c, unchanged, against a model of the USB of the board (model.cpp). On this PC, no board.
     python3 tests/run.py usb                 one line for each case
     python3 tests/run.py usb broken [FILE]   break a copy in many places: does the model notice each one?
-    python3 tests/run.py usb mended [FILE]   the mends that we propose, in a copy
     python3 tests/run.py usb with FILE       another usb.h
 It needs a C++ compiler: clang++, or the one that CXX names. COUNTS=1 shows the split transactions of each case."""
 import os, pathlib, subprocess, sys, tempfile
@@ -45,52 +44,6 @@ BROKEN = [
     ("the first part counts when the second is broken", "if (have && happened & NOTYET) return have;", "if (have) return have;"),
     ("devices behind a hub stay when the hub is gone", "if (c->used && c->parent == address_of(d)) forget(c);", ""),
 ]
-
-# What we propose for usb.h, for the version of this branch and for the later one that has most of it already. Each one makes a red case green.
-# A short report may be the first part of a longer one: ask once more. We do not trust HCTSIZ to say that it was MDATA; the driver for the Pi does not either
-JOIN = """        if (type == INTERRUPT && in && happened & DONE) {   // a report over the edge of a microframe comes in two parts (USB 2.0, 11.20.4)
-            int got = outcome(happened, in, n);
-            if (have + got > n) return FAILED;
-            for (int k = got; k--; ) dma[have + k] = dma[k];
-            for (u32 k = 0; k < have; k++) dma[k] = first[k];
-            have += got;
-            if (have == n || !got || have > sizeof first) return have;
-            for (u32 k = 0; k < have; k++) first[k] = dma[k];
-            continue;                               // it is short: is there more? If not, the hub says NYET
-        }
-        if (have && happened & NOTYET) return have;
-"""
-MENDS = [
-    ("three tries for a complete split of an interrupt endpoint", "address << 22 | 1 << 20 |", "address << 22 | (split && type == INTERRUPT ? 3 : 1) << 20 |"),
-    ("a control answer that was not heard: ask the hub again; a report in two parts: put it together",
-     """    for (u32 i = 0; i < (type == INTERRUPT ? 3 : 500); i++) {""",
-     """    static u8 first[64]; u32 have = 0, errors = 0;
-    for (u32 i = 0; i < (type == INTERRUPT ? 3 : 500); i++) {"""),
-    (None,
-     """        if (happened & DONE || !(happened & (NOTYET | ACKED))) return outcome(happened, in, n);
-""",
-     """        if (type == CONTROL && happened & 1 << 7 && ++errors < 3) continue;  // the answer was lost. The hub still has it: do not start again
-""" + JOIN + """        if (happened & DONE || !(happened & (NOTYET | ACKED))) return outcome(happened, in, n);
-"""),
-    (None, "    return type == INTERRUPT ? NAK : FAILED;        // the hub never", "    if (have) return have;\n    return type == INTERRUPT ? NAK : FAILED;        // the hub never"),
-    ("a control transfer that failed: empty the buffer of the hub, for both directions",
-     "static int packet(const struct device *d,",
-     """static int control(const struct device *d, u32 address, u32 type, u32 request, u32 value, u32 index, void *data, u32 n);
-static int give_up(const struct device *d, u32 address) {   // the hub may still hold the old transaction, and would ignore the next one
-    if (d->tt_hub) for (u32 in = 0; in < 2; in++)
-        control(&devices[d->tt_hub - 1], d->tt_hub, 0x23, 8, in << 15 | address << 4, 1, 0, 0);      // CLEAR_TT_BUFFER
-    return FAILED;
-}
-static int packet(const struct device *d,"""),
-    (None, "if (got == FAILED && ++errors == 3) return FAILED;", "if (got == FAILED && ++errors == 3) return give_up(d, address);"),
-    (None, "if (micros() - begin > 500000) return FAILED;", "if (micros() - begin > 500000) return give_up(d, address);"),
-]
-LATER = [
-    ("a report in two parts: put it together", "    for (u32 i = 0; i < (periodic ? 3 : 500); i++) {", "    static u8 first[64]; u32 have = 0;\n    for (u32 i = 0; i < (periodic ? 3 : 500); i++) {"),
-    (None, "        if (happened & DONE) return outcome(happened, in, n);\n", JOIN + "        if (happened & DONE) return outcome(happened, in, n);\n"),
-    (None, "    return periodic ? NAK : FAILED;", "    if (have) return have;\n    return periodic ? NAK : FAILED;"),
-]
-
 
 def build(folder, usb):
     """The model with this usb.h. The programs lie in a folder without pi.h and screen.h, so the compiler finds ours"""
@@ -157,14 +110,6 @@ def main(argv):
             return run(usb, folder)
         if argv[0] == "with" and len(argv) == 2:
             return run(pathlib.Path(argv[1]).read_text(), folder)
-        if argv[0] == "mended":
-            if len(argv) == 2:
-                usb = pathlib.Path(argv[1]).read_text()
-            for name, old, new in LATER if LATER[0][1] in usb else MENDS:
-                usb = change(usb, old, new)
-                if name:
-                    print("mend: ", name)
-            return run(usb, folder)
         if argv[0] == "broken":
             if len(argv) == 2:
                 usb = pathlib.Path(argv[1]).read_text()

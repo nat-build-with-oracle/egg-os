@@ -13,7 +13,7 @@ static void glyph(u8 c) {                           // the font has ASCII only: 
 static void show_byte(u8 c) { put(c); glyph(c); }   // what we answer goes to the serial line too, where Thai stays Thai
 static void show(const char *s) { while (*s) show_byte(*s++); }
 static void show_number(u32 n) { if (n > 9) show_number(n / 10); show_byte('0' + n % 10); }
-static void answer(const char *wrong, const char *done) { show(wrong ? wrong : done); show("\n"); }
+static void answer(const char *wrong, const char *done) { show(sd_bad ? "not done" : wrong ? wrong : done); show("\n"); }
 
 static char *word(char **rest) {                    // the next argument. "in quotes" if it has a space
     char *s = *rest, end = ' ';

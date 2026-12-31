@@ -71,15 +71,28 @@ static int once(const struct device *d, u32 address, u32 ep, u32 type, u32 size,
     // The start goes out in microframe 1, the hub speaks to the device in 2, and the result can be fetched in 3, 4 and 5 (11.18.4)
     u32 happened = channel(d, address, ep, type, size, in, pid, n, split, periodic && until_microframe(0, 0));
     if (!(happened & ACKED)) return happened & NAKED ? NAK : FAILED;        // the hub did not take the order
+    static u8 first[64]; u32 have = 0;
     for (u32 i = 0; i < (periodic ? 3 : 500); i++) {
         u32 odd = periodic && until_microframe(2 + i, 1);
         if (!periodic) rest(125);
         happened = channel(d, address, ep, type, size, in, pid, in ? n : 0, split | 1 << 16, odd);      // what goes out went with the start
+        if (type == INTERRUPT && in && happened & DONE) {   // a report over the edge of a microframe comes in two parts (USB 2.0, 11.20.4)
+            int got = outcome(happened, in, n);
+            if (have + got > n) return FAILED;
+            for (int k = got; k--; ) dma[have + k] = dma[k];
+            for (u32 k = 0; k < have; k++) dma[k] = first[k];
+            have += got;
+            if (have == n || !got || have > sizeof first) return have;
+            for (u32 k = 0; k < have; k++) first[k] = dma[k];
+            continue;                               // it is short: is there more? If not, the hub says NYET
+        }
+        if (have && happened & NOTYET) return have;
         if (happened & DONE) return outcome(happened, in, n);
         // The answer of the hub was lost. It keeps the result: ask for it again. A new start would do the whole thing twice (11.17.1)
         if (!periodic && happened & GARBLED && ++errors < 3) continue;
         if (!(happened & (NOTYET | ACKED))) return outcome(happened, in, n);
     }
+    if (have) return have;
     return periodic ? NAK : FAILED;                 // the hub never had the result
 }
 static int control(const struct device *d, u32 address, u32 type, u32 request, u32 value, u32 index, void *data, u32 n);
@@ -234,20 +247,25 @@ static int attach(u32 parent, u32 port, u32 speed) {        // a new device answ
 
 static void usb_power(void) {                       // the firmware switches the power of the controller on (tag 0x28001)
     static volatile u32 m[8] BUFFER = { 32, 0, 0x28001, 8, 0, 3, 3, 0 };    // device 3 = USB; state 3 = on, and wait
-    while (REG(MAILBOX + 0x38) & 0x80000000) {}
-    REG(MAILBOX + 0x20) = (u32)(u64)m | 8;
-    while (REG(MAILBOX + 0x18) & 0x40000000) {}
-    (void)REG(MAILBOX);
-    if ((m[6] & 3) != 1) tells("no power for USB\n");
+    u32 begin = micros(), answer = 0, mine = (u32)(u64)m | 8;
+    while (REG(MAILBOX + 0x38) & 0x80000000 && micros() - begin < 1000000) {}
+    REG(MAILBOX + 0x20) = mine;
+    while (answer != mine && micros() - begin < 1000000)                    // an answer to an older question is not ours
+        if (!(REG(MAILBOX + 0x18) & 0x40000000)) answer = REG(MAILBOX);
+    if (answer != mine || (m[6] & 3) != 1) tells("no power for USB\n");
+}
+static void settles(u32 bit, u32 want) {            // a bit of RESET, at most 100 ms: a controller without power never answers
+    u32 begin = micros();
+    while (((REG(RESET) & bit) != 0) != want) if (micros() - begin > 100000) { tells("the USB controller does not answer\n"); return; }
 }
 static void port_write(u32 set, u32 clear) {        // bits 1, 2, 3 and 5 are cleared by writing 1: do not write them back
     REG(PORT) = (REG(PORT) & ~(1 << 1 | 1 << 2 | 1 << 3 | 1 << 5 | clear)) | set;
 }
 static void usb_on(void) {
     usb_power();
-    while (!(REG(RESET) & 1u << 31)) {}             // until the bus inside the chip is idle
+    settles(1u << 31, 1);                           // until the bus inside the chip is idle
     REG(CONFIG) &= ~(1 << 4 | 1 << 3);              // its PHY inside this chip: UTMI, 8 bits wide. A boot loader may have left something else
-    REG(RESET) = 1; while (REG(RESET) & 1) {}       // the controller
+    REG(RESET) = 1; settles(1, 0);                  // the controller
     REG(CLOCKS) = 0; rest(100000);
     REG(CONFIG) |= 1 << 29; rest(50000);            // we are the host
     REG(AHB) = 1 << 5 | 1 << 4;                     // DMA, and wait until a write to RAM is done
@@ -255,8 +273,8 @@ static void usb_on(void) {
     REG(RXSIZE) = 1024;                             // room in the controller, in words: received, to send, periodic
     REG(TXSIZE) = 1024 << 16 | 1024;
     REG(PERIODIC) = 1024 << 16 | 2048;
-    REG(RESET) = 0x10 << 6 | 1 << 5; while (REG(RESET) & 1 << 5) {}         // empty all send queues
-    REG(RESET) = 1 << 4; while (REG(RESET) & 1 << 4) {}                     // and the receive queue
+    REG(RESET) = 0x10 << 6 | 1 << 5; settles(1 << 5, 0);                    // empty all send queues
+    REG(RESET) = 1 << 4; settles(1 << 4, 0);                                // and the receive queue
     port_write(1 << 12, 0);                         // 5 V on
 }
 static void root_port(void) {                       // the port of the board: plugged in, unplugged?
