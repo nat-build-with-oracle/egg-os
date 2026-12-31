@@ -76,7 +76,7 @@ flowchart TD
 | [12. voice-pi](#12-voice-pi) | Circle | แล้ว รุ่นก่อนหน้า | เปิดแล้ว |
 | [13. browser-linux](#13-browser-linux) | Linux เล็ก | แล้ว จาก SD card ของตัวเอง ต่อสาย LAN | เปิดแล้ว |
 | [14. claw-pi](#14-claw-pi) | Circle | แล้ว โหลดผ่านสาย LAN | เปิดแล้ว |
-| [15. claw-openwrt และ openwrt-gpu](#15-claw-openwrt-และ-openwrt-gpu) | OpenWrt | แล้ว โหลดผ่านสาย LAN ตอบด้วยโมเดลทดสอบ | เปิดแล้ว |
+| [15. claw-openwrt และ openwrt-gpu](#15-claw-openwrt-และ-openwrt-gpu) | OpenWrt | แล้ว โหลดผ่านสาย LAN แล้วถาม GLM เองโดยไม่ผ่านคอมพิวเตอร์เครื่องอื่น | เปิดแล้ว |
 | [16. Egg OS](#16-egg-os) | ไม่มีอะไรเลย | แล้ว โปรแกรมที่ 5 กับ 7 โหลดผ่านสาย LAN | repository นี้ |
 
 ## 1. rpi-vnc-boot
@@ -253,7 +253,7 @@ Raspberry Pi ที่เปิดเบราว์เซอร์ให้ AI 
 
 1. net-boot-pi โหลด OpenWrt ผ่านเครือข่าย
 2. ชิปกราฟิกวาดลูกกลม
-3. พูดกับบอร์ด agent ในบอร์ดส่งคำถามไปให้โมเดล แล้วตอบ (บนบอร์ดจริงเห็นแล้วกับโมเดลทดสอบในบอร์ด 14 จาก 14 คำสั่ง ยังไม่ได้ลองกับโมเดลจริง)
+3. พูดกับบอร์ด agent ในบอร์ดส่งคำถามไปให้โมเดล แล้วตอบ (บนบอร์ดจริงวันที่ 31 ธันวาคม เวลา 15:17 agent ในบอร์ดถาม GLM-5.4 ตรงผ่าน TLS ไม่มีคอมพิวเตอร์ของเราอยู่ตรงกลาง คำถามสั้นที่พิมพ์ได้คำตอบใน 5 วินาที คำถามแรกที่พูดใช้ 46 วินาที เพราะ agent ถามโมเดล 9 รอบ)
 
 **Source:** [`small-linux/claw-openwrt`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/claw-openwrt) · [openwrt-gpu](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/openwrt-gpu) · [claw-linux](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/claw-linux)
 
