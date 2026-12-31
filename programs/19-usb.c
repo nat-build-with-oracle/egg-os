@@ -9,7 +9,7 @@ static u32 slow;                                    // bit 17 of a channel: the 
 
 static void power_on(void) {                        // ask the firmware for the power of the USB controller
     static volatile u32 ask[8] BUFFER = { sizeof ask, 0, 0x28001, 8, 8, 3, 3, 0 };   // device 3 = USB; 3 = on, and wait
-    while (REG(MAILBOX + 0x18) & 0x80000000) {}
+    while (REG(MAILBOX + 0x38) & 0x80000000) {}
     REG(MAILBOX + 0x20) = (u32)(u64)ask | 8;
     while (REG(MAILBOX + 0x18) & 0x40000000) {}
     (void)REG(MAILBOX);

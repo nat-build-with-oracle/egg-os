@@ -27,9 +27,18 @@ def programs(which):                                        # "6", "06" or "06-k
     n = f"{int(which):02d}" if which.isdigit() else which
     return [p for p in ALL if (p == n or p.startswith(n + "-")) and p not in HELPERS] or sys.exit(f"no program {which}. There are: " + ", ".join(p for p in ALL if p not in HELPERS))
 
-def build(name):
+def build(name, changes=()):                                # changes: (file, what stands there, what shall stand there), in a copy: to show what the program does when something is wrong
+    if changes:
+        there = tempfile.mkdtemp(prefix="changed-", dir=work)
+        for f in glob.glob(os.path.join(here, "*.[chS]")) + [os.path.join(here, "uart.inc"), os.path.join(here, "vectors.inc"), os.path.join(here, "link.ld")]: shutil.copy(f, there)
+        for f, a, b in changes:
+            p = os.path.join(there, f); s = open(p, encoding="utf-8").read(); assert s.count(a) == 1, (f, a); open(p, "w", encoding="utf-8").write(s.replace(a, b))
+        try: return build_from(there, name, os.path.join(work, name + "-changed"))
+        finally: shutil.rmtree(there)
     if name == "12-bootloader": build("03-uart")            # the kernel that it carries
-    base = os.path.join(work, name); source = next(name + e for e in (".c", ".S") if os.path.exists(os.path.join(here, name + e))); parts = [source] + ["start.S"] * source.endswith(".c"); script = open(os.path.join(here, "link.ld")).read()
+    return build_from(here, name, os.path.join(work, name))
+def build_from(here, name, base):
+    source = next(name + e for e in (".c", ".S") if os.path.exists(os.path.join(here, name + e))); parts = [source] + ["start.S"] * source.endswith(".c"); script = open(os.path.join(here, "link.ld")).read()
     if name in HIGH: script = script.replace("0x80000;", "0x1000000;")     # it runs there, see HOME in boot.h and start.S
     open(base + ".ld", "w").write(script)
     for p in parts:
@@ -162,7 +171,9 @@ def gpio(pi):
 def uart(pi): s = pi.hears("\n"); return s == "Hello\n", f"serial line: {s!r}"
 def framebuffer(pi):
     time.sleep(1.5); ask = symbol(pi.base, "ask"); code, first, pitch = (pi.word(ask + 4 * i) for i in (1, 23, 28)); w, h, px = pi.picture(); at = lambda x, y: tuple(px[(y * w + x) * 3:][:3])
-    return (w, h) == (640, 480) and at(320, 240) == (255, 255, 255) and at(5, 5) == (0x20, 0x60, 0xC0), f"answer {code:#x}, base {first:#x}, pitch {pitch}, picture {w} x {h}, 0x2060C0 is shown as rgb{at(5, 5)}"
+    pi.__exit__(); base = build("10-files", [("screen.h", "0x40001, 8", "0x4FFFF, 8")])            # the firmware does not know this tag: no picture. The kernel lives on, and says so
+    with Pi("10-files", base) as no: said = no.hears("firmware\n", 5); no.types("help\r"); time.sleep(4); lives = no.word(0x80000) == int.from_bytes(open(base + ".img", "rb").read(4), "little")
+    return (w, h) == (640, 480) and at(320, 240) == (255, 255, 255) and at(5, 5) == (0x20, 0x60, 0xC0) and said == "no picture from the firmware\n" and lives, f"answer {code:#x}, base {first:#x}, pitch {pitch}, picture {w} x {h}, 0x2060C0 is shown as rgb{at(5, 5)}; a firmware without a picture: {said!r}, kernel {'whole' if lives else 'WRITTEN OVER'}"
 def console(pi):
     s = pi.shows("ready"); want = [f"line {n}" for n in range(45, 101)] + ["0123456789" * 8, "0123456789", "ready"]
     return s[-len(want):] == want or s[:len(want)] == want, f"{len(s)} rows, the first says {s[0]!r}, the last {s[-1]!r}, a long line goes on in the next row"
