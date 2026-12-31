@@ -47,6 +47,60 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
   └───────────┘
 ```
 
+## บทเรียน
+
+### ทำไม USB ถึงอยู่ท้ายสุด
+
+UART ส่ง byte ออกสายได้ใน 1 คำสั่ง USB ต้องถามอุปกรณ์ก่อนว่าเป็นใคร ตั้ง address ให้ เลือกการทำงาน แล้วจึงเริ่มใช้ และอุปกรณ์ไม่มีสิทธิ์พูดเอง host ต้องถามทุกครั้ง
+
+### Host controller
+
+DWC2 เป็นวงจรที่ส่ง packet ให้ เราเตรียม channel: ส่งไปที่อุปกรณ์ไหน endpoint ไหน ยาวเท่าไร ข้อมูลอยู่ที่ใดใน RAM แล้วเปิด bit 31 controller อ่านและเขียน RAM เองโดยไม่ผ่าน CPU เรียกว่า DMA มันใช้ bus address แบบเดียวกับ GPU ในบทที่ 4 จึงต้อง `| 0xC0000000`
+
+`transfer` รอจน channel หยุด แล้วดูว่าสำเร็จหรือไม่
+
+### Enumeration
+
+1. จ่ายไฟให้ port รอจนมีอะไรเสียบ แล้ว reset port อุปกรณ์จะอยู่ที่ address 0
+2. อ่าน 8 byte แรกของ device descriptor เพื่อรู้ว่า packet ยาวได้เท่าไร ก่อนรู้ค่านี้ใช้ 8 ซึ่งทุกอุปกรณ์รับได้
+3. ตั้ง address เป็น 1
+4. อ่าน descriptor เต็ม ได้หมายเลขผู้ผลิตและรุ่น
+5. อ่าน configuration เดินดูทีละส่วน หา class 3 (HID) protocol 1 (keyboard)
+6. สั่งใช้ configuration นั้น และขอ report แบบง่าย 8 byte
+
+คำขอแต่ละข้อผ่าน `control` มีสามช่วง: SETUP บอกว่าขออะไร DATA คือคำตอบ STATUS ยืนยันว่าได้รับ
+
+### Report ของ keyboard
+
+keyboard ไม่ได้ส่งตัวอักษร แต่ส่งสถานะว่าตอนนี้ปุ่มไหนถูกกดค้าง byte 0 คือ Shift, Ctrl และพวก byte 2 ถึง 7 คือปุ่มได้ถึง 6 ปุ่ม รหัส 4 คือ a, 5 คือ b ไม่ใช่ ASCII
+
+เราจึงเทียบกับ report ก่อนหน้า ปุ่มที่เพิ่งปรากฏคือปุ่มที่เพิ่งกด ถ้าไม่เทียบ กดค้างครั้งเดียวจะได้ตัวอักษรซ้ำทุก report
+
+ถ้าไม่มีอะไรใหม่ keyboard ตอบ NAK ไม่ใช่ error แค่ถามใหม่ใน 10 มิลลิวินาที เมื่อสำเร็จต้องสลับ DATA0 กับ DATA1 ทุกครั้ง ทั้งสองฝั่งใช้ตรวจว่าไม่มี packet หายหรือซ้ำ
+
+### ลองแก้ดู
+
+ใน `programs/19-usb.c` ให้รหัส 4 เป็น A ตัวใหญ่
+
+```diff
+-static char letter(u8 code) { return code >= 4 && code < 30 ? 'a' + code - 4 : code == 0x2C ? ' ' : code == 0x28 ? '\n' : 0; }
++static char letter(u8 code) { return code >= 4 && code < 30 ? 'A' + code - 4 : code == 0x2C ? ' ' : code == 0x28 ? '\n' : 0; }
+```
+
+`just prove 19` ได้ `HELLO USB` keyboard ส่งแค่รหัสปุ่ม ตัวอักษรเป็นสิ่งที่ driver ตัดสิน การเปลี่ยนภาษาของ keyboard ก็เกิดตรงนี้
+
+### ยังไม่ครบ
+
+driver นี้ผ่านกับ keyboard จำลองที่เสียบตรงกับบอร์ด keyboard จริงจำนวนมากใช้ความเร็วต่ำ และหลายคนเสียบผ่าน hub ทั้งสองอย่าง[ยังรอคนเขียน](https://github.com/nat-build-with-oracle/egg-os/issues/6)
+
+### คำถาม
+
+<details><summary>จะรองรับ Shift ต้องดู byte ไหน?</summary>
+
+byte 0 bit 1 คือ Shift ซ้าย bit 5 คือ Shift ขวา ถ้า bit ใด bit หนึ่งเป็น 1 ให้ `letter` คืนตัวใหญ่ ลองเพิ่มใน `19-usb.c` แล้ว `sendkey shift-h` ใน monitor ของ QEMU ใช้ทดสอบได้
+
+</details>
+
 ## Code
 
 ### 19.1 Host controller
@@ -109,4 +163,4 @@ just run 19         # เห็นผลใน Terminal หยุดด้วย
 
 [← 18 I2C, SPI](18-i2c-spi.md) · [สารบัญ](README.md) · [20 Network →](20-network.md)
 
-<sub>หน้านี้สร้างจาก [COURSE.md](../COURSE.md) แก้ที่นั่นครับ</sub>
+<sub>หน้านี้สร้างจาก [COURSE.md](../COURSE.md) และ [course/lessons](https://github.com/nat-build-with-oracle/egg-os/tree/main/course/lessons) แก้ที่นั่นครับ</sub>

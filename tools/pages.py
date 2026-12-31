@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""pages.py                 writes course/: one page for each chapter of COURSE.md, and the contents, course/README.md
+"""pages.py                 writes course/: one page for each chapter of COURSE.md with its lesson from course/lessons/, and the contents, course/README.md
 pages.py --check         says whether these pages are still what COURSE.md says
 pages.py --wiki FOLDER   the same as pages of a GitHub wiki, with a sidebar
-COURSE.md is the source. Change that, then run this."""
+COURSE.md and course/lessons/ are the source. Change those, then run this."""
 import os, re, sys
 sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from toc import read
@@ -28,14 +28,16 @@ def page(i):
         f = f"{slug(c)}-{part}.png"
         if os.path.exists(os.path.join(root, "course", "pictures", f)): out += [large(f, f"บทที่ {c['n']} {c['name']}: {words}", slug(c)), ""]
     out += ["## Overview", "", "  \n".join(c["overview"]), "", *(f"- **{n} {t}**: {words}" for _, n, t, words in c["topics"]), "", "## Technical", "", "```", *c["technical"], "```", ""]
+    lesson = os.path.join(root, "course", "lessons", f"{k:02d}.md")
+    if os.path.exists(lesson): out += ["## บทเรียน", "", open(lesson, encoding="utf-8").read().strip(), ""]
     if c["code"]:
         out += ["## Code", ""]
         for q in c["code"]: path = os.path.relpath(q["path"], root); out += [f"### {q['n']} {names.get(q['n'], '')}", "", f"[{path}:{q['line']}]({file(path)}#L{q['line']})", "", "```" + language(path), *q["lines"], "```", "", q["text"], ""]
     if k in RUNS: out += ["## รันดู", "", "```", f"just prove {k}          # build แล้วทดสอบในเครื่องจำลอง", f"just {'screen' if k in (4, 5, 7, 10) else 'run'} {k}".ljust(20) + ("# เปิดจอเป็นหน้าต่าง พิมพ์ใน Terminal" if k in (4, 5, 7, 10) else "# เห็นผลใน Terminal หยุดด้วย Ctrl-A แล้ว X"), "```", ""]
     out += ["## To do", "", *(f"- [{x}] {t}" for x, t in c["todo"]), "", "---", "", way, ""]
-    return "\n".join(out) + (f"\n<sub>หน้านี้สร้างจาก [COURSE.md]({file('COURSE.md')}) แก้ที่นั่นครับ</sub>\n")
+    return "\n".join(out) + (f"\n<sub>หน้านี้สร้างจาก [COURSE.md]({file('COURSE.md')}) และ [course/lessons]({REPO}/tree/main/course/lessons) แก้ที่นั่นครับ</sub>\n")
 def contents():
-    out = [f"# {name}", "", f"[![หลักสูตรทั้ง 20 บทในภาพเดียว]({REPO + '/raw/main/pictures/course.jpg' if wiki else '../pictures/course.jpg'})]({REPO}/raw/main/course/pictures/large/course.png)", "", "<sub>กดที่ภาพไหนก็ได้ในหน้านี้เพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>", "", "Raspberry Pi 3 A+ · AArch64 · C และ assembly", "", "> **ยังไม่เสร็จครับ** ตอนนี้ทุกบทมีผัง หัวข้อ และโค้ดที่รันได้ในเครื่องจำลอง (บทที่ 20 ยังไม่มีโค้ด) บทเรียนแบบอ่านจากต้นจนจบกำลังเขียน อยากช่วยเขียนหรือช่วยตรวจ ดูที่ " + (f"[CONTRIBUTING]({REPO}/blob/main/CONTRIBUTING.md)" if wiki else "[CONTRIBUTING](../CONTRIBUTING.md)"), ""]
+    out = [f"# {name}", "", f"[![หลักสูตรทั้ง 20 บทในภาพเดียว]({REPO + '/raw/main/pictures/course.jpg' if wiki else '../pictures/course.jpg'})]({REPO}/raw/main/course/pictures/large/course.png)", "", "<sub>กดที่ภาพไหนก็ได้ในหน้านี้เพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>", "", "Raspberry Pi 3 A+ · AArch64 · C และ assembly", "", "> **ยังไม่เสร็จครับ** บทที่ 1 ถึง 19 มีบทเรียน ผัง และโค้ดที่รันได้ในเครื่องจำลอง บทที่ 20 Network ยังไม่มีโค้ดและบทเรียน ยังไม่มีบทไหนได้ลองบนบอร์ดจริง อยากช่วยเขียนหรือช่วยตรวจ ดูที่ " + (f"[CONTRIBUTING]({REPO}/blob/main/CONTRIBUTING.md)" if wiki else "[CONTRIBUTING](../CONTRIBUTING.md)"), ""]
     for p in loops: out += [f"## Loop {p['n']} {p['name']}", "", p["end"], "", "| บท | เนื้อหา |", "|---|---|", *(f"| {link(c, c['n'] + ' ' + c['name'])} | {', '.join(t[2] for t in c['topics'])} |" for c in p["chapters"]), "", "```", *p["map"], "```", ""] + strip(f"loop-{p['n']}", f"Loop {p['n']} {p['name']}") + [x for c in p["chapters"] for x in [f"**{link(c, 'บทที่ ' + c['n'] + ' ' + c['name'])}**", "", *strip(slug(c), f"บทที่ {c['n']} {c['name']}")]]
     return "\n".join(out)
 
