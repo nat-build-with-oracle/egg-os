@@ -1075,7 +1075,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:349](programs/pi.py#L349)
+- 11.1 [pi.py:354](programs/pi.py#L354)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
