@@ -100,7 +100,7 @@ CMD17 อ่าน 1 block: รอจนข้อมูลมา แล้วอ
 
 ### 8.1 Initialize
 
-[programs/sd.h:27](../programs/sd.h#L27)
+[programs/sd.h:34](../programs/sd.h#L34)
 
 ```c
 command(0x00000000, 0);
@@ -118,7 +118,7 @@ byte บนสุดคือหมายเลข command: `0x08020000` คื�
 
 ### 8.2 Read block
 
-[programs/sd.h:43](../programs/sd.h#L43)
+[programs/sd.h:50](../programs/sd.h#L50)
 
 ```c
 BLOCKS = 1 << 16 | 512;
@@ -131,7 +131,7 @@ for (int i = 0; i < 128; i++) w[i] = DATA;
 
 ### 8.3 Write block
 
-[programs/sd.h:52](../programs/sd.h#L52)
+[programs/sd.h:59](../programs/sd.h#L59)
 
 ```c
 command(0x18220000, block * unit);

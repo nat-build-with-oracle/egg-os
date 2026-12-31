@@ -2,10 +2,11 @@
 """pi.py prove [14 16 ...]  builds the small programs and talks to each in the emulated Raspberry Pi 3 A+ (QEMU raspi3ap)
 pi.py run 06 [screen]    one program; this terminal is its serial line (stop: Ctrl-A, then X); "screen" opens its monitor in a window
 pi.py card 07            a folder with everything an SD card for the real board needs
+pi.py lan 07 [NAME] [off]  a folder for a network boot loader (net-boot-pi): the kernel and an unsigned plan. "off": no watchdog
 pi.py dis 01             its instructions
 Needs: Mac: brew install qemu llvm lld    Ubuntu, Debian: apt install qemu-system-arm clang lld llvm dosfstools mtools
 QEMU=/path/to/qemu-system-aarch64 takes another emulator. What passes here passes in the emulator, not on a board."""
-import contextlib, glob, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zlib
+import contextlib, glob, hashlib, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zlib
 
 here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, ".work"); os.makedirs(work, exist_ok=True)
 HELPERS = {"13-works"}                                      # programs that only another one starts
@@ -29,9 +30,9 @@ def build(name):
     if name == "13-menu": script = script.replace("0x80000;", "0x1000000;")     # it runs there, see HOME in boot.h and start.S
     open(base + ".ld", "w").write(script)
     for p in parts:
-        subprocess.run([tool("clang"), "--target=aarch64-none-elf", "-mcpu=cortex-a53", "-O2", "-ffreestanding", "-mgeneral-regs-only", "-mstrict-align", "-Wall", "-Wno-main-return-type", "-Wno-unused-function",
+        subprocess.run([tool("clang"), "--target=aarch64-none-elf", "-mcpu=cortex-a53", "-O2", "-ffreestanding", "-mgeneral-regs-only", "-mstrict-align", "-mfix-cortex-a53-835769", "-Wall", "-Wno-main-return-type", "-Wno-unused-function",
                         *(["-DHOME"] if name == "13-menu" and p == "start.S" else []), "-I", here, "-I", work, "-c", os.path.join(here, p), "-o", f"{base}.{p}.o"], check=True)
-    subprocess.run([tool("ld.lld"), "-T", base + ".ld", *[f"{base}.{p}.o" for p in parts], "-o", base + ".elf"], check=True)
+    subprocess.run([tool("ld.lld"), "--fix-cortex-a53-843419", "-T", base + ".ld", *[f"{base}.{p}.o" for p in parts], "-o", base + ".elf"], check=True)
     subprocess.run([tool("llvm-objcopy"), "-O", "binary", base + ".elf", base + ".img"], check=True)
     return base
 def symbol(base, name): return next(int(l.split()[0], 16) for l in subprocess.check_output([tool("llvm-nm"), base + ".elf"], text=True).splitlines() if l.endswith(" " + name))
@@ -198,13 +199,32 @@ def prove(which):
 
 FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat", "LICENCE.broadcom"]        # of Raspberry Pi Ltd., unchanged, only for use with a Raspberry Pi
 FROM = "https://raw.githubusercontent.com/raspberrypi/firmware/0641c5bf25d185d5bf25d8dcafd1da6dc8fdbf68/boot/"
+def card_files(name):                                       # what the program looks for on its card
+    if name == "09-fat32": return {"HELLO.TXT": b"hello from outside\n", "LONG.TXT": LONG}
+    if name == "13-menu": return {f"KERNEL{k}.IMG": summed(build(n) + ".img") for k, n in (("A", "03-uart"), ("B", "13-works"))}
+    return {}
 def real_card(name):
     to = os.path.join(work, "card-" + name); os.makedirs(to, exist_ok=True)
     for f in FIRMWARE:
         if not os.path.exists(os.path.join(work, f)): urllib.request.urlretrieve(FROM + f, os.path.join(work, f + ".new")); os.rename(os.path.join(work, f + ".new"), os.path.join(work, f))
         shutil.copy(os.path.join(work, f), to)
     shutil.copy(os.path.join(here, "config.txt"), to); shutil.copy(build(name) + ".img", os.path.join(to, "kernel8.img"))
+    for more, data in card_files(name).items(): open(os.path.join(to, more), "wb").write(data)
     return f"{to}\nCopy these {len(os.listdir(to))} files onto an SD card with one FAT32 partition. Serial line: GPIO 14 and 15, 115200 baud, 3.3 V. Nobody has tried {name} on a real board yet: please tell us what you see."
+
+# ---- for the real board without writing a card: a boot loader gets the kernel over the network
+
+WRITES = {"08-sdcard": "block 9", "10-files": "files, and the block of free clusters,", "13-menu": "block 1"}
+def lan(name, system=None, watchdog="on"):
+    system = system or name
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,23}", system) or watchdog not in ("on", "off"): sys.exit("pi.py lan N [NAME] [off]: a name of letters, digits, - _ . up to 24")
+    kernel = open(build(name) + ".img", "rb").read(); kernel += bytes(max(0, 64 - len(kernel)))          # the loader takes nothing under 64 byte
+    to = os.path.join(work, "lan-" + name, system); os.makedirs(to, exist_ok=True)
+    open(os.path.join(to, "kernel"), "wb").write(kernel)
+    open(os.path.join(to, "plan"), "w").write(f"net-boot-pi 1\nsystem {system}\nkind bare-metal\nwatchdog {watchdog}\nkernel {len(kernel)} {hashlib.sha256(kernel).hexdigest()}\n")
+    after = "After 15 s the watchdog brings the loader back." if watchdog == "on" else "No watchdog: only the power switch brings the loader back."
+    warn = f"\nCARE: {name} writes {WRITES[name]} to the SD card that is in the board, also when that is the card of the loader." if name in WRITES else ""
+    return f"{to}\nkernel and plan, NOT signed. NAME has to be the one in boot.txt. A loader with a key in boot.txt needs tools/pack.py to sign it. {after}{warn}"
 
 if __name__ == "__main__":
     what, *rest = sys.argv[1:] or ["help"]
@@ -214,5 +234,6 @@ if __name__ == "__main__":
         if card and not os.path.exists(card): card_for(name)                                                                                    # it stays, so what you write stays
         print(f"{name}, {os.path.getsize(base + '.img')} byte, in the emulator. Stop: Ctrl-A, then X", flush=True); q = [*board(name, base, card), "-serial", "mon:stdio", *([] if shown else ["-display", "none"])]; os.execv(q[0], q)
     elif what == "card" and rest: print(real_card(programs(rest[0])[0]))
+    elif what == "lan" and rest: print(lan(programs(rest[0])[0], *[r for r in rest[1:] if r != "off"][:1], watchdog="off" if "off" in rest[1:] else "on"))
     elif what == "dis" and rest: subprocess.run([tool("llvm-objdump"), "-d", build(programs(rest[0])[0]) + ".elf"], check=True)
     else: print(__doc__)

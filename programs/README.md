@@ -8,6 +8,7 @@ python3 pi.py prove 14 16    only these
 python3 pi.py run 7          one program; this terminal is its serial line. Stop: Ctrl-A, then X
 python3 pi.py run 7 screen   the same, with its monitor in a window: type into the terminal, read in the window
 python3 pi.py card 7         a folder with everything an SD card for the real board needs
+python3 pi.py lan 7 NAME     a folder for a network boot loader: the kernel and an unsigned plan
 python3 pi.py dis 1          its instructions
 ```
 
@@ -38,12 +39,13 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 
 What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`.
 
-**Nobody has run them on a real board yet.** What is different there, as far as we know:
+**Nobody has run them on a real board yet.** The order for a first try, and what each failure points to: [REAL-BOARD.md](REAL-BOARD.md) (Thai). What is different there, as far as we know:
 
 - `config.txt` needs `arm_64bit=1`, `kernel=kernel8.img` and `kernel_address=0x80000`: by itself the firmware puts a 64-bit kernel at 0x200000, QEMU puts it at 0x80000. `pi.py card` writes it.
 - Bluetooth uses the same UART through GPIO 32 and 33, so the programs make inputs of these two.
 - The LED can be seen: GPIO 29 is the ACT LED of the 3 A+, on at 1 (`bcm2837-rpi-3-a-plus.dts` in Linux). Other boards have it elsewhere.
-- USB: the firmware has to be asked for its power, a slow keyboard (1.5 Mbit/s) and one behind a hub need more than these lines, and real devices take their time.
+- USB: `19-usb.c` asks the firmware for the power, sets the FIFOs and waits for the plug; a slow keyboard (1.5 Mbit/s) has code that no test has seen; one behind a hub needs more than these lines.
+- The serial line: pin 15 is pulled up, so an open RX does not read as zeros.
 - `sd.h` has never spoken to a real card. **Use one without anything on it that you need.**
 
 **Learned:**

@@ -105,13 +105,14 @@ byte 0 bit 1 คือ Shift ซ้าย bit 5 คือ Shift ขวา ถ้
 
 ### 19.1 Host controller
 
-[programs/19-usb.c:27](../programs/19-usb.c#L27)
+[programs/19-usb.c:37](../programs/19-usb.c#L37)
 
 ```c
 REG(CONFIG) |= 1 << 29; rest(50000);
 REG(AHB) = 1 << 5;
 …
 while (!(REG(PORT) & 1)) {}
+rest(100000);
 REG(PORT) = 1 << 12 | 1 << 8; rest(50000);
 REG(PORT) = 1 << 12; rest(20000);
 ```
@@ -120,7 +121,7 @@ REG(PORT) = 1 << 12; rest(20000);
 
 ### 19.2 Enumeration
 
-[programs/19-usb.c:40](../programs/19-usb.c#L40)
+[programs/19-usb.c:55](../programs/19-usb.c#L55)
 
 ```c
 control(0x80, 6, 0x100, d, 8); packet = d[7];
@@ -135,7 +136,7 @@ control(0x00, 9, d[5], 0, 0);
 
 ### 19.3 HID
 
-[programs/19-usb.c:55](../programs/19-usb.c#L55)
+[programs/19-usb.c:70](../programs/19-usb.c#L70)
 
 ```c
 if (!transfer(1, 1, pid, now, 8)) continue;

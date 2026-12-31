@@ -107,7 +107,7 @@ IMSC เลือกให้ UART แจ้งเมื่อมีตัวอ
 
 ### 14.1 Exception level
 
-[programs/pi.h:27](../programs/pi.h#L27)
+[programs/pi.h:30](../programs/pi.h#L30)
 
 ```c
 "msr hcr_el2, %0\n"
