@@ -19,6 +19,7 @@ def tool(name):
     return shutil.which(name) or next(iter(sorted(glob.glob(f"/usr/lib/llvm-*/bin/{name}"), reverse=True)), None) or sys.exit(f"{name} is not here. {'brew install qemu llvm lld' if MAC else 'apt install qemu-system-arm clang lld llvm dosfstools mtools'}")
 
 ALL = [f.rsplit(".", 1)[0] for f in sorted(os.listdir(here)) if re.match(r"\d\d-[a-z0-9]+\.[cS]$", f)]
+ALL.sort(key=lambda p: (p[:2], p == "19-keyboard"))          # "run 19" stays the simple program that chapter 19 explains
 def programs(which):                                        # "6", "06" or "06-keyboard"; 18 is two programs
     n = f"{int(which):02d}" if which.isdigit() else which
     return [p for p in ALL if (p == n or p.startswith(n + "-")) and p not in HELPERS] or sys.exit(f"no program {which}. There are: " + ", ".join(p for p in ALL if p not in HELPERS))
@@ -83,6 +84,7 @@ def board(name, base, card=None):                           # what is plugged in
     if name == "18-i2c": more = ["-device", "tmp105,id=heat,bus=i2c-bus.1,address=0x48"]
     if name == "18-spi": more = ["-device", "w25q80bl,bus=spi"]
     if name == "19-usb": more = ["-device", "usb-kbd,bus=usb-bus.0,port=1"]
+    if name == "19-keyboard": more = [o for d in ("usb-hub,id=hub,port=1", "usb-mouse,id=mouse,port=1.1", "usb-kbd,id=first,port=1.2") for o in ("-device", d + ",bus=usb-bus.0")]
     if name == "11-level": more = ["-device", f"loader,addr={symbol(base, 'nothing'):#x},data=0xDEADBEEF,data-len=4"]      # rubbish in .bss, as after a warm start
     return [tool("qemu-system-aarch64"), "-M", "raspi3ap", *more, "-kernel", base + ".img"]
 CARDS = {"08-sdcard", "09-fat32", "10-files", "13-menu"}
@@ -181,8 +183,32 @@ def usb(pi):
     first = pi.hears("\n"); s = "sendkey "
     for k in ("h", "e", "l", "l", "o", "spc", "u", "s", "b"): pi.ask(s + k); time.sleep(.25)
     typed = pi.says(.5); return "class 3 keyboard" in first and typed == "hello usb", f"{first.strip()}; the emulated keyboard types 'hello usb', came: {typed!r}"
+def usb_keyboard(pi):                                       # through a hub; unplugged and plugged in again, the hub too
+    def until(what, limit=10):                              # all that came until these words
+        end = time.time() + limit; s = ""
+        while what not in s and time.time() < end: s += pi.says(.05)
+        return s
+    def press(*keys):
+        for k in keys: pi.ask("sendkey " + k); time.sleep(.25)
+    def plug(what, port, name): pi.ask(f"device_add {what},id={name},bus=usb-bus.0,port={port}")
+    start = until("port 1.2 0627:0001 full speed keyboard\n"); seen = {}
+    press("shift-h", "e", "l", "l", "o", "spc", "shift-1", "shift-slash", "7", "x", "backspace", "ret"); one = pi.says(.5)
+    seen["shift and symbols"] = one == "Hello !?7x\b \b\n"
+    pi.ask("sendkey a 1200"); held = pi.says(2)             # held down: once, after half a second again and again
+    seen["repeat"] = 8 <= len(held) <= 25 and set(held) == {"a"}
+    pi.ask("device_del first"); seen["unplug"] = "port 1.2 gone" in until("port 1.2 gone")
+    plug("usb-kbd", "1.2", "second"); back = until("keyboard\n"); press("shift-a", "g", "a", "i", "n"); two = pi.says(.5)
+    seen["plug again"] = "port 1.2 0627:0001 full speed keyboard" in back and two == "Again"
+    for name in ("second", "mouse", "hub"): pi.ask("device_del " + name)
+    seen["unplug the hub"] = "port 1 gone" in until("port 1 gone")
+    plug("usb-hub", "1", "outer"); plug("usb-hub", "1.3", "inner"); plug("usb-kbd", "1.3.4", "third")        # now a hub behind a hub
+    deep = until("port 1.3.4 0627:0001 full speed keyboard\n"); press("t", "w", "o", "shift-minus"); three = pi.says(.5)
+    seen["hub behind hub"] = "port 1.3 0409:55aa full speed hub" in deep and three == "two_"
+    seen["at the start"] = "port 1 0409:55aa full speed hub" in start and "not used" in start and "port 1.2 0627:0001 full speed keyboard" in start
+    wrong = [k for k, v in seen.items() if not v]
+    return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; after unplug and plug {two!r}; behind two hubs {three!r}" + (f"; NOT: {wrong}" if wrong else "")
 PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer": framebuffer, "05-console": console, "06-keyboard": keyboard, "07-shell": shell, "08-sdcard": sdcard, "09-fat32": fat32, "10-files": files, "11-level": level,
-          "12-bootloader": bootloader, "13-menu": menu, "14-interrupt": interrupt, "15-scheduler": scheduler, "16-mmu": mmu, "17-syscall": syscall, "18-i2c": i2c, "18-spi": spi, "19-usb": usb}
+          "12-bootloader": bootloader, "13-menu": menu, "14-interrupt": interrupt, "15-scheduler": scheduler, "16-mmu": mmu, "17-syscall": syscall, "18-i2c": i2c, "18-spi": spi, "19-usb": usb, "19-keyboard": usb_keyboard}
 
 def prove(which):
     bad = 0; print("in the emulator, QEMU raspi3ap:")
