@@ -12,7 +12,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='17' rx='11' ry='14' fill='%23ffc533'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans+Thai:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="../site/site.css?6ed5b1d2">
+<link rel="stylesheet" href="../site/site.css?f59e516a">
 </head>
 <body>
 <header class="bar">
@@ -22,7 +22,7 @@
 <main class="deep">
 <h1>net-boot-pi</h1>
 <p class="lead">Bootloader ของเรา เขียน SD card ครั้งเดียว จากนั้นเปลี่ยนระบบได้จากคอมพิวเตอร์อีกเครื่อง</p>
-<a href="../pictures/systems/net-boot-pi.jpg"><img src="../pictures/systems/net-boot-pi.jpg" alt="bootloader กำลังโหลด kernel ผ่านเครือข่าย" width="1280" height="720"></a>
+<p class="seen">ขึ้นบอร์ดจริงแล้ว</p><a href="../pictures/systems/net-boot-pi.jpg"><img src="../pictures/systems/net-boot-pi.jpg" alt="bootloader กำลังโหลด kernel ผ่านเครือข่าย" width="1280" height="720"></a>
 <a href="../pictures/systems/net-boot-hello.jpg"><img src="../pictures/systems/net-boot-hello.jpg" alt="ระบบที่โหลดมาเริ่มทำงาน" width="1280" height="720"></a>
 <h2>ขั้นตอน</h2><ol><li>หา network adapter แล้วขอ IP address</li><li>โหลดระบบผ่าน HTTP เก็บใน RAM</li><li>ตรวจ SHA-256 กับลายเซ็น แล้วเริ่มระบบนั้น</li></ol>
 <h2>Source code</h2><p><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/net-boot-pi"><code>bare-metal/net-boot-pi</code></a> · <a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/net-boot-pi/src"><code>src/</code></a></p>
