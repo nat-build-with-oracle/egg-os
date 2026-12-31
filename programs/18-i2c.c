@@ -23,6 +23,7 @@ void main(void) {
     for (;;) {
         u32 value = temperature();
         say(REG(STATUS) & 0x300 ? "error " : "read "); hex(value, 4); say("\n");
+        if (REG(STATUS) & 0x300) REG(CONTROL) = 0x8030;             // both FIFOs empty: a byte that nobody took must not go out next time
         rest(300000);
     }
 }
