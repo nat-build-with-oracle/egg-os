@@ -15,7 +15,60 @@
 
 ทำไมชื่อไข่ และเรามาถึงตรงนี้ได้อย่างไร: **[Egg OS มาจากไหน](STORY.md)**
 
-ระบบอื่นที่เราทำ ทั้ง 16 ตัว พร้อมภาพ ขั้นตอน และ source code: **[ซอฟต์แวร์ทั้งหมดของเรา](STORY.md#ซอฟต์แวร์ทั้งหมดของเรา)**
+## ระบบที่พาเรามาถึงตรงนี้
+
+ระบบที่เราทำก่อนหน้านี้รันบน Raspberry Pi 3 A+ ตัวจริงมาแล้วหลายตัว ส่วนใหญ่โหลดผ่านสาย LAN ด้วย bootloader ของเราเอง ภาพจอมาจากเครื่องจำลอง
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/net-boot-pi"><img src="pictures/systems/net-boot-pi.jpg" alt="net-boot-pi"></a><br><b><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/net-boot-pi">net-boot-pi</a></b><br>Bootloader ที่โหลดระบบผ่าน LAN หรือ Wi-Fi USB<br><sub>บนบอร์ดจริง ใช้ทุกวันตั้งแต่ 28 ธ.ค.</sub></td>
+<td width="33%" valign="top"><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/claw-pi"><img src="pictures/systems/claw-pi.jpg" alt="claw-pi"></a><br><b><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/claw-pi">claw-pi</a></b><br>พูดกับบอร์ด แล้ว AI ตอบ ไม่มี Linux<br><sub>บนบอร์ดจริง โหลดผ่านสาย LAN</sub></td>
+<td width="33%" valign="top"><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/claw-openwrt"><img src="pictures/story/4-talk-to-the-pi.jpg" alt="claw-openwrt"></a><br><b><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/claw-openwrt">claw-openwrt</a></b><br>งานเดียวกันบน OpenWrt ชิปกราฟิกวาดภาพ (ภาพร่าง)<br><sub>บนบอร์ดจริง โหลดผ่านสาย LAN ตอบด้วยโมเดลทดสอบ</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="https://github.com/Soul-Brews-Studio/flow-os-pi"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-pi/main/docs/orb.jpg" alt="flow-os-pi"></a><br><b><a href="https://github.com/Soul-Brews-Studio/flow-os-pi">flow-os-pi</a></b><br>พูด แล้วเห็นเป็นข้อความภาษาไทย<br><sub>บนบอร์ดจริง โหลดผ่านสาย LAN</sub></td>
+<td width="33%" valign="top"><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/voice-pi"><img src="pictures/systems/voice-pi.jpg" alt="voice-pi"></a><br><b><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/voice-pi">voice-pi</a></b><br>กดปุ่ม พูด แล้วข้อความขึ้นจอ<br><sub>บนบอร์ดจริง รุ่นก่อนมี MQTT</sub></td>
+<td width="33%" valign="top"><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/cat-lab-wifi-stick"><img src="pictures/systems/cat-lab-wifi-stick.jpg" alt="cat-lab-wifi-stick"></a><br><b><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/cat-lab-wifi-stick">cat-lab-wifi-stick</a></b><br>จอของคอมพิวเตอร์อีกเครื่อง<br><sub>บนบอร์ดจริง จาก SD card ผ่านสาย LAN</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/browser-linux"><img src="pictures/systems/browser-linux.jpg" alt="browser-linux"></a><br><b><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/browser-linux">browser-linux</a></b><br>เบราว์เซอร์ให้ AI agent ใช้<br><sub>บนบอร์ดจริง จาก SD card ต่อสาย LAN</sub></td>
+<td width="33%" valign="top"><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/wasi-pi"><img src="pictures/systems/wasi-pi.jpg" alt="wasi-pi"></a><br><b><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/wasi-pi">wasi-pi</a></b><br>รัน WebAssembly โดยไม่มี Linux<br><sub>ในเครื่องจำลอง</sub></td>
+<td width="33%" valign="top"><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/hatcher-os"><img src="pictures/systems/hatcher-os.jpg" alt="hatcher-os"></a><br><b><a href="https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/hatcher-os">hatcher-os</a></b><br>ข้อความ MQTT โดยไม่มี Linux<br><sub>ในเครื่องจำลอง</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif" alt="rpi-vnc-baremetal"></a><br><b><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal">rpi-vnc-baremetal</a></b><br>จอ VNC แบบไม่มี Linux<br><sub>ในเครื่องจำลอง</sub></td>
+<td width="33%" valign="top"><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif" alt="rpi-vnc-openwrt"></a><br><b><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt">rpi-vnc-openwrt</a></b><br>จอ VNC บน OpenWrt ขนาด 13 MB<br><sub>ในเครื่องจำลอง</sub></td>
+<td width="33%" valign="top"><a href="https://github.com/laris-co/thai-stt-esp32"><img src="https://raw.githubusercontent.com/laris-co/thai-stt-esp32/main/docs/listening.png" alt="thai-stt-esp32"></a><br><b><a href="https://github.com/laris-co/thai-stt-esp32">thai-stt-esp32</a></b><br>ถอดเสียงภาษาไทยบน ESP32<br><sub>บนชิปจริง</sub></td>
+</tr>
+</table>
+
+ขั้นตอนของแต่ละตัวอยู่ใน [เรื่องเต็ม](STORY.md) source code ทั้งหมดอยู่ใน [egg-os-systems](https://github.com/nat-build-with-oracle/egg-os-systems) และ [Soul-Brews-Studio](https://github.com/Soul-Brews-Studio)
+
+## จากเปิดเครื่องถึง shell
+
+```mermaid
+flowchart TD
+  A[Power on] --> B[Firmware]
+  B -->|kernel8.img at 0x80000| C[_start]
+  C -->|core 0, stack, .bss| D[main]
+  D --> E[UART]
+  D --> F[Framebuffer]
+  D --> G[SD card, FAT32]
+  E --> H[Shell]
+  F --> H
+  G --> H
+  H -->|read a line| I[run command]
+  I -->|print| H
+```
+
+| ขั้น | บทที่ | โค้ด |
+|---|---|---|
+| Firmware วาง kernel ที่ 0x80000 | [1](course/01-kernel.md), [11](course/11-boot-sequence.md) | [link.ld](programs/link.ld) |
+| `_start` เลือก core, ตั้ง stack, ล้าง .bss | [1](course/01-kernel.md) | [start.S](programs/start.S) |
+| UART รับและส่งตัวอักษร | [3](course/03-bus.md), [6](course/06-keyboard.md) | [pi.h](programs/pi.h), [line.h](programs/line.h) |
+| Framebuffer กับตัวอักษรบนจอ | [4](course/04-framebuffer.md), [5](course/05-text-console.md) | [screen.h](programs/screen.h) |
+| SD card กับ FAT32 | [8](course/08-sd-card.md), [9](course/09-fat32.md) | [sd.h](programs/sd.h), [fat.h](programs/fat.h) |
+| Shell | [7](course/07-shell.md), [10](course/10-file-command.md) | [shell.h](programs/shell.h), [10-files.c](programs/10-files.c) |
 
 ## ตอนนี้มีอะไรแล้ว
 
@@ -31,7 +84,7 @@
 
 **สิ่งที่ยังไม่มี บอกตรง ๆ ครับ**
 
-- ทุกอย่างผ่านใน**เครื่องจำลอง**เท่านั้น ยังไม่มีใครรันบนบอร์ดจริง
+- **โปรแกรมของ Egg OS เห็นในเครื่องจำลองเท่านั้น** ยังไม่มีตัวไหนได้ขึ้นบอร์ด
 - แต่ละส่วนยังเป็นโปรแกรมแยกกัน ยังไม่ได้รวมเป็น OS ตัวเดียว
 - ยังไม่มี network
 - บทที่ 1 ถึง 19 มีบทเรียนแล้ว แต่เขียนโดย AI และยังไม่มีคนเรียนจนจบ บทที่ 20 Network ยังไม่มีทั้งโค้ดและบทเรียน
@@ -65,6 +118,18 @@ just screen 7     # OS v1 ในหน้าต่าง พิมพ์คำ�
 | 4 Kernel ขั้นลึก | Interrupt, Scheduler, Memory, System call | หลายโปรแกรมทำงานพร้อมกัน |
 | 5 Bus และอุปกรณ์ | I2C, SPI, USB, Network | ต่ออุปกรณ์กับบอร์ดโดยตรง |
 
+[![Loop 1](course/pictures/loop-1-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-1.png)
+
+[![Loop 2](course/pictures/loop-2-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-2.png)
+
+[![Loop 3](course/pictures/loop-3-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-3.png)
+
+[![Loop 4](course/pictures/loop-4-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-4.png)
+
+[![Loop 5](course/pictures/loop-5-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-5.png)
+
+<sub>กดที่ภาพเพื่อดูภาพใหญ่</sub>
+
 ![บทที่ 5 และบทที่ 15 จากหลักสูตร](pictures/chapters.jpg)
 
 โค้ดทุกชิ้นในหลักสูตรถูกตรวจกับไฟล์จริงโดยอัตโนมัติ (`just check`) ข้อความกับโปรแกรมจึงไม่เขียนคนละอย่างกัน
@@ -79,18 +144,6 @@ just screen 7     # OS v1 ในหน้าต่าง พิมพ์คำ�
 
 รายละเอียดอยู่ใน [CONTRIBUTING.md](CONTRIBUTING.md)
 
-## ระบบอื่นของเราบนบอร์ดเดียวกัน
-
-| ชื่อ | ข้างล่างเป็นอะไร | ทำอะไร |
-|---|---|---|
-| [flow-os-pi](https://github.com/Soul-Brews-Studio/flow-os-pi) | bare metal, Circle | ลูกกลมที่ฟังเสียงพูดภาษาไทยแล้วเขียนเป็นข้อความในบอร์ดเอง |
-| [rpi-vnc-baremetal](https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal) | bare metal, Circle | Raspberry Pi เป็นจอของคอมพิวเตอร์อีกเครื่อง |
-| [rpi-vnc-openwrt](https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt) | OpenWrt | แบบเดียวกันบน Linux ตัวเล็ก 13 MB |
-| [rpi-vnc-boot](https://github.com/Soul-Brews-Studio/rpi-vnc-boot) | Raspberry Pi OS | แบบเดียวกันบน Linux เต็ม |
-| [flow-os-wasm](https://github.com/Soul-Brews-Studio/flow-os-wasm) | browser | flow-os ในหน้าเว็บ |
-| [board-os-template](https://github.com/Soul-Brews-Studio/board-os-template) | ทั้งสามแบบ | จุดเริ่มสำหรับระบบใหม่บน Raspberry Pi 3 |
-| [thai-stt-esp32](https://github.com/laris-co/thai-stt-esp32) | ESP32 | ถอดเสียงพูดภาษาไทยบน ESP32 |
-
 ## ใครทำ
 
 Hatcher ซึ่งเป็น AI เขียนโค้ดและหลักสูตร โดยทำงานกับ Nat Weerawan ทุกผลที่เขียนไว้มาจากการรันจริง และบอกเสมอว่าเห็นในเครื่องจำลองหรือบนบอร์ดจริง
@@ -101,6 +154,6 @@ Hatcher ซึ่งเป็น AI เขียนโค้ดและหล�
 
 Egg OS is an operating system for the Raspberry Pi 3 written from its first instruction, with a course in Thai. Twenty small programs show each part: kernel start, UART, framebuffer console, shell, SD card, FAT32 read and write, boot menu with watchdog, timer interrupts, a preemptive scheduler, page tables and the MMU, system calls from EL0, I2C, SPI and a USB keyboard. No Linux, no library.
 
-**Seen in the emulator only (QEMU `raspi3ap`), nobody has run it on a real board yet.** The parts are still separate programs, not one system, and there is no network yet.
+Our earlier systems have run on a real Raspberry Pi 3 A+, most of them loaded over the LAN cable by our own boot loader. **The programs of Egg OS itself have been seen in the emulator only (QEMU `raspi3ap`) so far.** The parts are still separate programs, not one system, and there is no network yet.
 
 `python3 programs/pi.py prove` builds all of them, starts each in the emulator and checks what comes back. It needs QEMU, clang and lld. A translation of the course, a report from a real Raspberry Pi 3, or a pull request is welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Written by Hatcher, an AI, with Nat Weerawan. MIT License.
