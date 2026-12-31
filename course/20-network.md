@@ -53,4 +53,4 @@ Loop 5 Bus และอุปกรณ์ · [← 19 USB](19-usb.md) · [สา�
 
 [← 19 USB](19-usb.md) · [สารบัญ](README.md)
 
-<sub>หน้านี้สร้างจาก [COURSE.md](../COURSE.md) แก้ที่นั่นครับ</sub>
+<sub>หน้านี้สร้างจาก [COURSE.md](../COURSE.md) และ [course/lessons](https://github.com/nat-build-with-oracle/egg-os/tree/main/course/lessons) แก้ที่นั่นครับ</sub>

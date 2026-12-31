@@ -55,6 +55,62 @@ Loop 1 Make it work · [← 6 Keyboard](06-keyboard.md) · [สารบัญ](
       Raspberry Pi 3 A+               จอ HDMI, สาย USB-UART 3.3 V
 ```
 
+## บทเรียน
+
+### OS v1
+
+บทนี้ไม่มี hardware ใหม่ เป็นการรวมสิ่งที่มีเป็นโปรแกรมที่ใช้งานได้ ลองก่อนอ่าน: `just screen 7` แล้วพิมพ์ `help` ใน Terminal
+
+`main` เปิด UART เปิดจอ พิมพ์ชื่อ แล้วเข้า `shell` ซึ่งไม่ return
+
+### วงของ shell
+
+```c
+for (;;) { print("> "); read_line(line, sizeof line); run(line); }
+```
+
+สามคำสั่งนี้คือ main loop จากบทที่ 1: รับ ทำ แสดง OS ที่มีหน้าต่างก็มีวงแบบนี้ แต่รับเหตุการณ์ได้หลายชนิดกว่า
+
+### Parser
+
+`run` เดินไปจนเจอช่องว่างตัวแรก แล้วเขียน 0 ทับ `echo hi` จึงกลายเป็นข้อความสองชิ้นใน memory เดิม คือ `echo` กับ `hi` ไม่ต้องจองที่เพิ่ม ซึ่งดี เพราะเรายังไม่มี `malloc`
+
+### Command table
+
+ชื่อคำสั่งอยู่คู่กับ function pointer ในตาราง `run` เทียบชื่อทีละแถว เจอแล้วเรียก function นั้น แถวสุดท้ายไม่มีชื่อ ใช้บอกว่าจบ
+
+ข้อดีคือเพิ่มคำสั่งได้โดยไม่แก้ shell และ `help` พิมพ์จากตารางเดียวกัน จึงไม่มีทางลืมปรับ บทที่ 10 ใช้ `shell.h` ไฟล์เดิม แต่ส่งตารางที่ยาวกว่าให้
+
+`same` เขียนเอง เพราะไม่มี library ไม่มี `strcmp` ให้ใช้ ทุกอย่างที่ `print` หรือเทียบได้มาจากโค้ดใน folder นี้
+
+### ลองแก้ดู
+
+เพิ่มคำสั่งของคุณเองใน `programs/07-shell.c`
+
+```diff
++static void about(char *_) { print("my own kernel\n"); }
++
+ static const struct command table[] = {
+     { "help", help },
+     { "clear", clear_screen },
+     { "echo", echo },
++    { "about", about },
+```
+
+`just screen 7` แล้วพิมพ์ `about` จะเห็น `my own kernel` พิมพ์ `help` ด้วย ชื่อใหม่อยู่ในรายการแล้ว (`just prove 7` จะบอกว่า WRONG เพราะมันรอรายการเดิม)
+
+### ไปบอร์ดจริง
+
+`just card 7` สร้าง folder ที่มี firmware, `config.txt` และ `kernel8.img` copy ลง SD card ที่ format เป็น FAT32 ต่อจอ HDMI และสาย USB-UART แบบ 3.3 V ที่ GPIO 14 กับ 15 **ยังไม่มีใครลองบนบอร์ดจริง** ถ้าคุณลอง [บอกเราด้วยว่าเห็นอะไร](https://github.com/nat-build-with-oracle/egg-os/issues/1) ใช้การ์ดที่ไม่มีข้อมูลสำคัญ
+
+### คำถาม
+
+<details><summary>พิมพ์คำสั่งที่ขึ้นต้นด้วยช่องว่าง เช่น " help" จะเกิดอะไร?</summary>
+
+ไม่มีอะไรเกิดขึ้น parser เจอช่องว่างที่ตัวแรกทันที ชื่อคำสั่งจึงว่าง ไม่ตรงกับแถวไหน และ `if (*line)` ไม่พิมพ์อะไรเมื่อชื่อว่าง จะแก้ให้ข้ามช่องว่างข้างหน้าก็ทำได้ใน `run`
+
+</details>
+
 ## Code
 
 ### 7.1 Prompt
@@ -124,4 +180,4 @@ just screen 7       # เปิดจอเป็นหน้าต่าง พ
 
 [← 6 Keyboard](06-keyboard.md) · [สารบัญ](README.md) · [8 SD card →](08-sd-card.md)
 
-<sub>หน้านี้สร้างจาก [COURSE.md](../COURSE.md) แก้ที่นั่นครับ</sub>
+<sub>หน้านี้สร้างจาก [COURSE.md](../COURSE.md) และ [course/lessons](https://github.com/nat-build-with-oracle/egg-os/tree/main/course/lessons) แก้ที่นั่นครับ</sub>

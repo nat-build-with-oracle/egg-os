@@ -15,3 +15,4 @@ jobs:
       - run: python3 tools/site.py --check
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends qemu-system-arm clang lld llvm dosfstools mtools
       - run: python3 programs/pi.py prove
+      - run: python3 tools/tries.py

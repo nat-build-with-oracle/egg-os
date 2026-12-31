@@ -50,3 +50,8 @@ page first last=first:
 [group('course')]
 check *fix:
     @python3 tools/check.py COURSE.md {{ fix }}
+
+# Does what each lesson asks the reader to try, in a copy, and looks whether the lesson says the truth: just tries, just tries 7
+[group('course')]
+tries *numbers:
+    @python3 tools/tries.py {{ numbers }}

@@ -51,6 +51,56 @@ Loop 5 Bus และอุปกรณ์ · [← 17 System call](17-system-call
             CS = 1
 ```
 
+## บทเรียน
+
+### สอง bus สำหรับอุปกรณ์เล็ก
+
+sensor และจอเล็กส่วนใหญ่ใช้ I2C หรือ SPI ต่างจาก UART ตรงที่มีสาย clock ฝั่ง Raspberry Pi เป็นผู้กำหนดจังหวะ จึงไม่ต้องตกลงความเร็วล่วงหน้า
+
+| | I2C | SPI |
+|---|---|---|
+| สาย | SDA, SCL | SCLK, MOSI, MISO และ CE ต่ออุปกรณ์ |
+| เลือกอุปกรณ์ด้วย | address 7 bit | สาย CE ของแต่ละตัว |
+| ทิศทาง | ทีละทิศ | ส่งและรับพร้อมกัน |
+| รู้ว่ามีผู้รับไหม | รู้ จาก ACK | ไม่รู้ |
+
+### I2C
+
+การส่งเริ่มด้วย START ตามด้วย address 7 bit และ 1 bit บอกว่าอ่านหรือเขียน อุปกรณ์ที่มี address นั้นตอบ ACK แล้วจึงส่งข้อมูลทีละ byte จบด้วย STOP
+
+sensor TMP105 อยู่ที่ 0x48 การอ่านอุณหภูมิทำสองรอบ: เขียน 1 byte บอกว่าต้องการ register 0 แล้วอ่าน 2 byte controller ใน chip ทำ START, ACK และ STOP ให้ เราตั้ง `LENGTH`, `ADDRESS` แล้วสั่งเริ่ม
+
+`just prove 18` ตั้งอุณหภูมิของ sensor จำลองเป็น 25 องศา แล้วได้ `read 1900` byte แรกคือองศาเต็ม 0x19 = 25 byte ที่สองคือเศษ
+
+### SPI
+
+ทุก clock มี 1 bit ออกและ 1 bit เข้า จะรับ 1 byte จึงต้องส่ง 1 byte เสมอ แม้ไม่มีอะไรจะบอก `exchange(0)` คือส่ง 0 เพื่อให้ได้คำตอบ
+
+ส่ง 0x9F ถาม flash memory ว่าคือใคร แล้วแลกอีก 3 ครั้ง ได้ `ef4014` ef คือผู้ผลิต Winbond ทั้งสี่ byte ต้องอยู่ในช่วงที่ CE เป็น 0 ต่อเนื่องกัน พอ CE กลับเป็น 1 อุปกรณ์ถือว่าจบคำสั่ง
+
+### รอให้ถูกสิ่ง
+
+`wait` ออกจากวงได้สองทาง: ได้สิ่งที่รอ หรือเกิด error ถ้ารออย่างแรกอย่างเดียว sensor ที่หลุดสายทำให้ kernel ค้าง นี่แก้ปัญหา polling ในบทที่ 2 ได้ส่วนหนึ่ง
+
+### ลองแก้ดู
+
+ใน `programs/18-i2c.c` เรียก address ที่ไม่มีใครอยู่
+
+```diff
+-    REG(ADDRESS) = 0x48;
++    REG(ADDRESS) = 0x49;
+```
+
+ได้ `error ffff` ไม่มีใครตอบ ACK controller ตั้ง bit error ค่า ffff ไม่ใช่อุณหภูมิ driver ต้องดู error ก่อนใช้ค่าเสมอ QEMU รุ่นเก่า เช่น 8.2 ไม่มีสองอุปกรณ์นี้ `prove` จะบอกว่า skip
+
+### คำถาม
+
+<details><summary>จะหาว่ามีอุปกรณ์อะไรอยู่บน I2C bus บ้างได้อย่างไร?</summary>
+
+ลองเรียกทุก address ตั้งแต่ 0x08 ถึง 0x77 ตัวไหนตอบ ACK แปลว่ามีอุปกรณ์อยู่ โปรแกรม `i2cdetect` บน Linux ทำแบบนี้ SPI ทำไม่ได้ เพราะไม่มี ACK
+
+</details>
+
 ## Code
 
 ### 18.1 I2C
@@ -114,4 +164,4 @@ just run 18         # เห็นผลใน Terminal หยุดด้วย
 
 [← 17 System call](17-system-call.md) · [สารบัญ](README.md) · [19 USB →](19-usb.md)
 
-<sub>หน้านี้สร้างจาก [COURSE.md](../COURSE.md) แก้ที่นั่นครับ</sub>
+<sub>หน้านี้สร้างจาก [COURSE.md](../COURSE.md) และ [course/lessons](https://github.com/nat-build-with-oracle/egg-os/tree/main/course/lessons) แก้ที่นั่นครับ</sub>
