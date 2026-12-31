@@ -26,6 +26,7 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 | `08-sdcard.c` | 3 KB | reads block 0, writes block 9 and reads it back; the computer outside finds it in the image |
 | `09-fat32.c` | 8 KB | a card formatted and filled by a Mac: both files, and the one of 6000 byte over clusters 6 and 7, sum right |
 | `10-files.c` | 18 KB | OS v2: `write note.txt …`, power off, power on, `cat note.txt`. The computer outside reads the same, and its `fsck` says clean |
+| `10-tree.c` | 38 KB | `ls`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `cat`, `write`, `cp`, `mv` with long names (Thai too) and directories inside directories; the computer reads every name and byte back and its `fsck` says clean. Start it with `pi.py run 10-tree`; the code is in `tree.h` |
 | `11-level.c` | 0.9 KB | EL2, `_start` at 0x80000, and a variable in .bss is 0 although 0xDEADBEEF was there before |
 | `12-bootloader.S` | 232 byte | moved itself from 0x80000 to 0x1000000, put program 03 at 0x80000 and started it: `Hello` |
 | `13-menu.c` | 8 KB | nobody types: kernel A. B has one wrong bit: A. B hangs: the watchdog resets the board after 5.0 s, then A (QEMU 11.2). B works: from then on B |
@@ -40,7 +41,15 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 
 What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`.
 
-**Nobody has run them on a real board yet.** The order for a first try, and what each failure points to: [REAL-BOARD.md](REAL-BOARD.md) (Thai). What is different there, as far as we know:
+**What `10-tree` does not do, seen in the emulator only:**
+
+- `mv` writes the new name before it takes the old one away. A power cut in between leaves two names for the same clusters: nothing is lost then, but removing one of the two frees what the other one shows. Ask the computer's `fsck` first. A directory that was moved may still have the old `..` then.
+- A power cut may leave clusters that belong to no file, or long entries that belong to no name. No old file is lost by them; `fsck` cleans them up.
+- A write that the card refuses is not noticed (`sd.h` does not look).
+- `cat` and `cp` take files up to 64 KB. The screen shows a letter that the font lacks as `?`; the serial line gets the name as it is.
+- Capital and small are the same only for A to Z.
+
+**These programs have not been on a real board yet;** our earlier systems have. The order for a first try, and what each failure points to: [REAL-BOARD.md](REAL-BOARD.md) (Thai). What is different there, as far as we know:
 
 - `config.txt` needs `arm_64bit=1`, `kernel=kernel8.img` and `kernel_address=0x80000`: by itself the firmware puts a 64-bit kernel at 0x200000, QEMU puts it at 0x80000. `pi.py card` writes it.
 - Bluetooth uses the same UART through GPIO 32 and 33, so the programs make inputs of these two.

@@ -81,6 +81,7 @@ def user_programs():                                        # the programs that 
 LONG = b"".join(b"line %04d of a file that is longer than one cluster\n" % n for n in range(200))[:6000]
 def card_for(name):
     p = os.path.join(work, name + ".card")
+    if name == "10-tree": return make_card(p, {"HELLO.TXT": b"hello from outside\n"})          # for "run"; its proof makes its own cards
     if name == "13-menu":                                   # three cards: b hangs, b works, b has one wrong bit
         a, hangs, works = (summed(build(n) + ".img") for n in ("03-uart", "01-kernel", "13-works")); wrong = bytearray(works); wrong[100] ^= 1
         for more, b in (("-works", works), ("-wrong", wrong), ("", hangs)): make_card(os.path.join(work, name + more + ".card"), {"KERNELA.IMG": a, "KERNELB.IMG": b})
@@ -89,13 +90,13 @@ def card_for(name):
     return make_card(p, {"HELLO.TXT": b"hello from outside\n", "LONG.TXT": LONG})
 
 def board(name, base, card=None):                           # what is plugged into the emulated board
-    more = ["-drive", f"file={card},if=sd,format=raw"] if card else []
+    more = ["-drive", f"{card},if=sd" if card.startswith("driver=") else f"file={card},if=sd,format=raw"] if card else []
     if name == "18-i2c": more = ["-device", "tmp105,id=heat,bus=i2c-bus.1,address=0x48"]
     if name == "18-spi": more = ["-device", "w25q80bl,bus=spi"]
     if name == "19-usb": more = ["-device", "usb-kbd,bus=usb-bus.0,port=1"]
     if name == "11-level": more = ["-device", f"loader,addr={symbol(base, 'nothing'):#x},data=0xDEADBEEF,data-len=4"]      # rubbish in .bss, as after a warm start
     return [tool("qemu-system-aarch64"), "-M", "raspi3ap", *more, "-kernel", base + ".img"]
-CARDS = {"08-sdcard", "09-fat32", "10-files", "13-menu", "21-egg"}
+CARDS = {"08-sdcard", "09-fat32", "10-files", "10-tree", "13-menu", "21-egg"}
 
 class Pi:
     def __init__(self, name, base, card=None):
@@ -109,6 +110,7 @@ class Pi:
         else: self.__exit__(); raise Missing((open(base + ".log").read().strip() or "the emulator does not start").split(": ", 1)[-1])
         self.m.settimeout(5); self.until()
     def __enter__(self): return self
+    def ask_quit(self): self.m.sendall(b"quit\n"); self.p.wait(10)              # in order, so that all it has to write is written
     def __exit__(self, *_): self.p.kill(); self.p.wait(); shutil.rmtree(self.dir, ignore_errors=True)
     def until(self):
         s = b""
@@ -213,7 +215,9 @@ def usb(pi):
     first = pi.hears("\n"); s = "sendkey "
     for k in ("h", "e", "l", "l", "o", "spc", "u", "s", "b"): pi.ask(s + k); time.sleep(.25)
     typed = pi.says(.5); return "class 3 keyboard" in first and typed == "hello usb", f"{first.strip()}; the emulated keyboard types 'hello usb', came: {typed!r}"
-PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer": framebuffer, "05-console": console, "06-keyboard": keyboard, "07-shell": shell, "08-sdcard": sdcard, "09-fat32": fat32, "10-files": files, "11-level": level,
+def tree(pi):                                               # in a file of its own: three cards and many commands
+    sys.path.insert(0, here); import tree_proof; return tree_proof.proof(sys.modules[__name__], pi)
+PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer": framebuffer, "05-console": console, "06-keyboard": keyboard, "07-shell": shell, "08-sdcard": sdcard, "09-fat32": fat32, "10-files": files, "10-tree": tree, "11-level": level,
           "12-bootloader": bootloader, "13-menu": menu, "14-interrupt": interrupt, "15-scheduler": scheduler, "16-mmu": mmu, "17-syscall": syscall, "18-i2c": i2c, "18-spi": spi, "19-usb": usb,
           "21-egg": egg}
 
