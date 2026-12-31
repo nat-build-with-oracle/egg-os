@@ -101,7 +101,11 @@ void main(void) {
     static char line[PATH];                         // a name of 255 letters is longer than a row of the screen
     uart_on(); screen_on(); sd_on();
     print("tree\n");
-    if (!fat_on()) print("no FAT32 card\n");
+    if (!fat_on()) show(sd_bad ? "no card, or it does not answer\n" : "no FAT32 card\n");
+    else if (doubt()) show("this card was not put away properly: let a computer check it (fsck). Until then rm gives back no room\n");
     commands = table;
-    for (;;) { show("> "); read_bytes(line, sizeof line); run(line); }
+    for (;;) {
+        show("> "); read_bytes(line, sizeof line); run(line);
+        if (sd_bad) show("the card does not answer: nothing is written any more\n");
+    }
 }
