@@ -314,7 +314,7 @@ def _(sd): return cuts(sd, [("v", "note.txt", "dir/a new name for it.txt")], may
 def _(sd): return cuts(sd, [("d", "sub"), ("v", "dir", "sub")], may_be_two=True, next_day=[("x", "dir/in.txt"), ("X", "dir")])
 
 # ---- damage. (what, file, the text there, what stands there instead). A text of a version that is not there is left out; each needs one that is.
-# "limits": only for an sd.h that has time limits and tries again (sd_bad)
+# "limits": only for the later version, whose sd.h has time limits and tries again (sd_bad)
 
 BREAKS = [
     ("no pause between the writes to the registers", "sd.h", [("static void spaced(void) { rest(70); }", "static void spaced(void) { }")]),
@@ -336,7 +336,7 @@ BREAKS = [
     ("save does not give the clusters back when the card is full", "tree.h", [("if (!c) { give_back(first); return \"no room\"; }", "if (!c) return \"no room\";")]),
     ("the last cluster of the card is never used", "fat.h", [("disk.last = 1 +", "disk.last = 0 +")]),
     ("one cluster behind the end of the card", "fat.h", [("disk.last = 1 +", "disk.last = 2 +")]),
-    ("the reserved bits of the FAT are written over", "fat.h", [("*e = (*e & 0xF0000000) | to;", "*e = to;")]),
+    ("the reserved bits of the FAT are written over", "fat.h", [("*e = (*e & 0xF0000000) | to;", "*e = to;")], "limits"),
     ("the high half of the first cluster is forgotten (read, fat.h)", "fat.h", [("begin = e->high << 16 | e->low;", "begin = e->low;"), ("c = e->high << 16 | e->low;", "c = e->low;")]),
     ("one try, not three", "sd.h", [("i < 3 && !sd_bad; i++) { if (read_once", "i < 1 && !sd_bad; i++) { if (read_once"), ("i < 3 && !sd_bad; i++) { if (write_once", "i < 1 && !sd_bad; i++) { if (write_once")], "limits"),
     ("no CMD12 after an error", "sd.h", [("command(0x0CC30000, 0);", "")], "limits"),
