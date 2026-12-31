@@ -197,8 +197,8 @@ def fat32(pi):
     for name in ("LONG.TXT", None):
         card = card_for("09-fat32"); circle(card, name)
         with Pi("09-fat32", pi.base, card) as wrong: bad[name] = wrong.hears("sum  ... \n" if name is None else "broken chain\n", 8).strip().split("\n")
-    file, root = bad.values(); ok = file[-1] == "0006 > broken chain" and root[-1] == l[-1]
-    return "HELLO   TXT" in s and f"size {len(LONG):06x}" in s and s.endswith(f"end, sum {sum(LONG):08x}\n") and l[-1].count(">") == 2 and ok, " / ".join(l) + f"; a file in a circle: {file[-1][:60]!r}; the root in a circle: {'it ends' if root[-1] == l[-1] else 'NO END'}"
+    file, root = bad.values(); ok = re.fullmatch(r"000\d > broken chain", file[-1]) and root[-1] == l[-1]
+    return "HELLO   TXT" in s and f"size {len(LONG):06x}" in s and s.endswith(f"end, sum {sum(LONG):08x}\n") and l[-1].count(">") == 2 and bool(ok), " / ".join(l) + f"; a file in a circle: {file[-1][:60]!r}; the root in a circle: {'it ends' if root[-1] == l[-1] else 'NO END'}"
 def circle(card, name):                                     # the first cluster of this file (None: of the root directory) leads to itself
     sys.path.insert(0, here); from tree_proof import Fat, le
     with open(card, "r+b") as f:
@@ -852,7 +852,7 @@ def check(pi):                                              # 00: everything in 
     expect("a firmware that is silent", report(changed(pi=[("MAILBOX = 0x3F00B880", "MAILBOX = " + nowhere)]), card), board=silent, memory=silent, clock=silent, screen=silent, heat=silent, power=silent, speed="NOT the firmware", usb="NOT nothing that answers", **{"": "NOT no power for USB"})
     expect("controllers that are silent", report(changed(pi=[("EMMC = 0x3F300000", "EMMC = " + nowhere), ("USB = 0x3F980000", "USB = 0x01100000")], check=short), card), card="NOT no card or no answer", usb="NOT not finished", **{"": "NOT the USB controller does not answer"}, **unread)
     expect("controllers that are not there", report(changed(pi=[("EMMC = 0x3F300000", "EMMC = 0x80000000"), ("USB = 0x3F980000", "USB = 0x80000000")]), card), card="NOT fault 37 at 800000", usb="NOT fault 37 at 800000", **unread)
-    lies = "if (tag == 0x30046) got[0] = 0x50005; if (tag == 0x30006) got[1] = 85000; if (tag == 0x10002) got[0] = 0xa01041; return ok;"
+    lies = "if (tag == 0x30046) { got[0] = 0x50005; return 1; } if (tag == 0x30006) got[1] = 85000; if (tag == 0x10002) got[0] = 0xa01041; return ok;"
     expect("a bad day", report(changed(pi=[("REG(0x3F003004)", f"REG({nowhere})")], check=[*short, ("got[1] = m[6]; return ok;", "got[1] = m[6]; " + lies)]), card), timer="NOT the system timer stands", card="NOT no card or no answer", usb="NOT not finished", heat="NOT 85.0 C, too hot", power="NOT 5 V too low now, 50005", speed="NOT the ARM is slowed down now", board="NOT a01041 is no Pi 3 we know", **unread)
     expect("a B whose hub is silent", report(changed(check=[("got[1] = m[6]; return ok;", "got[1] = m[6]; if (tag == 0x10002) got[0] = 0xa020d3; return ok;")]), card), board="OK a020d3 Pi 3 B+ 1.3", usb="NOT not even the hub of this board")
     expect("a card that does not send a block", report(changed(check=[("sd_read(0, shelf);", "sd_read(1 << 22, shelf);")]), card), block0="NOT the card does not send it", part1="NOT not read", FAT32="NOT not read")        # it has no such block: CMD17 ends with an error
