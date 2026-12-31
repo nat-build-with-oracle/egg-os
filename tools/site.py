@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """site.py            writes index.html, the page at nat-build-with-oracle.github.io/egg-os, from site/template.html, COURSE.md and what stands here
 site.py --check    says whether index.html is still that"""
-import html, json, os, re, sys
+import html, json, os, re, sys, zlib
 sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from toc import read
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(root); _, _, loops = read("COURSE.md"); e = html.escape
@@ -69,7 +69,9 @@ fill = {"REPO": REPO, "COURSE": course(), "SYSTEMS": "\n".join(card(*s) for s in
 text = open("site/template.html", encoding="utf-8").read()
 for k, v in fill.items(): text = text.replace(f"@@{k}@@", v)
 assert "@@" not in text
-for f in set(re.findall(r'(?:src|href)="((?:pictures|course|site)/[^"]+)"', text)) | {m[k] for m in moments for k in ("img", "big") if m.get(k, "http")[:4] != "http"}: assert os.path.exists(f), f
+for f in ("site/site.css", "site/site.js"):          # a browser keeps files for ten minutes. A new version gets a new address, so page and style always belong together
+    text = text.replace(f'"{f}"', f'"{f}?{zlib.crc32(open(f, "rb").read()):08x}"')
+for f in set(re.findall(r'(?:src|href)="((?:pictures|course|site)/[^"]+)"', text)) | {m[k] for m in moments for k in ("img", "big") if m.get(k, "http")[:4] != "http"}: assert os.path.exists(f.split("?")[0]), f
 for rule in re.findall(r"[^{}]+\{[^{}]*overflow(?:-[xy])?: (?:auto|scroll)[^{}]*\}", open("site/site.css").read()): assert "scrollbar-" in rule, "a box that scrolls has to say how its scrollbar looks, else it gets the one of the page: " + rule.strip()[:80]
 if "--check" in sys.argv:
     ok = os.path.exists("index.html") and open("index.html", encoding="utf-8").read() == text; print("site: ok" if ok else "index.html is old: run tools/site.py"); sys.exit(not ok)
