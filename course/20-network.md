@@ -2,7 +2,11 @@
 
 Loop 5 Bus และอุปกรณ์ · [← 19 USB](19-usb.md) · [สารบัญ](README.md)
 
-![บทที่ 20 Network: Overview และผัง](pictures/20-network-1-overview.png)
+[![บทที่ 20 Network ทั้งบทในภาพเดียว](pictures/20-network-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/20-network.png)
+
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 20 Network: Overview และผัง](pictures/20-network-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/20-network.png)
 
 ## Overview
 

@@ -2,9 +2,13 @@
 
 Loop 4 Kernel ขั้นลึก · [← 13 Boot menu](13-boot-menu.md) · [สารบัญ](README.md) · [15 Scheduler →](15-scheduler.md)
 
-![บทที่ 14 Interrupt: Overview และผัง](pictures/14-interrupt-1-overview.png)
+[![บทที่ 14 Interrupt ทั้งบทในภาพเดียว](pictures/14-interrupt-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/14-interrupt.png)
 
-![บทที่ 14 Interrupt: โค้ดจริงของแต่ละหัวข้อ](pictures/14-interrupt-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 14 Interrupt: Overview และผัง](pictures/14-interrupt-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/14-interrupt.png)
+
+[![บทที่ 14 Interrupt: โค้ดจริงของแต่ละหัวข้อ](pictures/14-interrupt-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/14-interrupt.png)
 
 ## Overview
 

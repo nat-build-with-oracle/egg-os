@@ -1,6 +1,8 @@
 # สร้าง Operating System ของตัวเอง
 
-![หลักสูตรทั้ง 20 บทในภาพเดียว](../pictures/course.jpg)
+[![หลักสูตรทั้ง 20 บทในภาพเดียว](../pictures/course.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/course.png)
+
+<sub>กดที่ภาพไหนก็ได้ในหน้านี้เพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
 
 Raspberry Pi 3 A+ · AArch64 · C และ assembly
 
@@ -53,6 +55,36 @@ Raspberry Pi 3 A+ · AArch64 · C และ assembly
  └────────┘
 ```
 
+[![Loop 1 Make it work](pictures/loop-1-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-1.png)
+
+**[บทที่ 1 Kernel](01-kernel.md)**
+
+[![บทที่ 1 Kernel](pictures/01-kernel-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/01-kernel.png)
+
+**[บทที่ 2 GPIO register](02-gpio-register.md)**
+
+[![บทที่ 2 GPIO register](pictures/02-gpio-register-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/02-gpio-register.png)
+
+**[บทที่ 3 Bus](03-bus.md)**
+
+[![บทที่ 3 Bus](pictures/03-bus-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/03-bus.png)
+
+**[บทที่ 4 Framebuffer](04-framebuffer.md)**
+
+[![บทที่ 4 Framebuffer](pictures/04-framebuffer-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/04-framebuffer.png)
+
+**[บทที่ 5 Text console](05-text-console.md)**
+
+[![บทที่ 5 Text console](pictures/05-text-console-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/05-text-console.png)
+
+**[บทที่ 6 Keyboard](06-keyboard.md)**
+
+[![บทที่ 6 Keyboard](pictures/06-keyboard-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/06-keyboard.png)
+
+**[บทที่ 7 Shell](07-shell.md)**
+
+[![บทที่ 7 Shell](pictures/07-shell-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/07-shell.png)
+
 ## Loop 2 File system
 
 ท้าย loop ได้ OS v2: บันทึกข้อมูลได้ และยังอยู่หลังปิดเครื่อง
@@ -83,6 +115,20 @@ Raspberry Pi 3 A+ · AArch64 · C และ assembly
  │        │                     ls, cat, write
  └────────┘
 ```
+
+[![Loop 2 File system](pictures/loop-2-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-2.png)
+
+**[บทที่ 8 SD card](08-sd-card.md)**
+
+[![บทที่ 8 SD card](pictures/08-sd-card-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/08-sd-card.png)
+
+**[บทที่ 9 FAT32](09-fat32.md)**
+
+[![บทที่ 9 FAT32](pictures/09-fat32-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/09-fat32.png)
+
+**[บทที่ 10 File command](10-file-command.md)**
+
+[![บทที่ 10 File command](pictures/10-file-command-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/10-file-command.png)
 
 ## Loop 3 Bootloader
 
@@ -116,6 +162,20 @@ Raspberry Pi 3 A+ · AArch64 · C และ assembly
  │      kernel                kernel ค้าง: watchdog สั่ง reset
  └────────┘
 ```
+
+[![Loop 3 Bootloader](pictures/loop-3-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-3.png)
+
+**[บทที่ 11 Boot sequence](11-boot-sequence.md)**
+
+[![บทที่ 11 Boot sequence](pictures/11-boot-sequence-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/11-boot-sequence.png)
+
+**[บทที่ 12 Bootloader](12-bootloader.md)**
+
+[![บทที่ 12 Bootloader](pictures/12-bootloader-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/12-bootloader.png)
+
+**[บทที่ 13 Boot menu](13-boot-menu.md)**
+
+[![บทที่ 13 Boot menu](pictures/13-boot-menu-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/13-boot-menu.png)
 
 ## Loop 4 Kernel ขั้นลึก
 
@@ -152,6 +212,24 @@ Raspberry Pi 3 A+ · AArch64 · C และ assembly
  └────────┘
 ```
 
+[![Loop 4 Kernel ขั้นลึก](pictures/loop-4-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-4.png)
+
+**[บทที่ 14 Interrupt](14-interrupt.md)**
+
+[![บทที่ 14 Interrupt](pictures/14-interrupt-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/14-interrupt.png)
+
+**[บทที่ 15 Scheduler](15-scheduler.md)**
+
+[![บทที่ 15 Scheduler](pictures/15-scheduler-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/15-scheduler.png)
+
+**[บทที่ 16 Memory management](16-memory-management.md)**
+
+[![บทที่ 16 Memory management](pictures/16-memory-management-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/16-memory-management.png)
+
+**[บทที่ 17 System call](17-system-call.md)**
+
+[![บทที่ 17 System call](pictures/17-system-call-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/17-system-call.png)
+
 ## Loop 5 Bus และอุปกรณ์
 
 ท้าย loop ได้ OS v5: ต่อ USB keyboard กับบอร์ดโดยตรง และโหลด kernel ผ่าน LAN
@@ -184,3 +262,17 @@ Raspberry Pi 3 A+ · AArch64 · C และ assembly
  │      OS v5
  └────────┘
 ```
+
+[![Loop 5 Bus และอุปกรณ์](pictures/loop-5-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/loop-5.png)
+
+**[บทที่ 18 I2C, SPI](18-i2c-spi.md)**
+
+[![บทที่ 18 I2C, SPI](pictures/18-i2c-spi-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/18-i2c-spi.png)
+
+**[บทที่ 19 USB](19-usb.md)**
+
+[![บทที่ 19 USB](pictures/19-usb-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/19-usb.png)
+
+**[บทที่ 20 Network](20-network.md)**
+
+[![บทที่ 20 Network](pictures/20-network-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/20-network.png)

@@ -2,9 +2,13 @@
 
 Loop 4 Kernel ขั้นลึก · [← 16 Memory management](16-memory-management.md) · [สารบัญ](README.md) · [18 I2C, SPI →](18-i2c-spi.md)
 
-![บทที่ 17 System call: Overview และผัง](pictures/17-system-call-1-overview.png)
+[![บทที่ 17 System call ทั้งบทในภาพเดียว](pictures/17-system-call-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/17-system-call.png)
 
-![บทที่ 17 System call: โค้ดจริงของแต่ละหัวข้อ](pictures/17-system-call-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 17 System call: Overview และผัง](pictures/17-system-call-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/17-system-call.png)
+
+[![บทที่ 17 System call: โค้ดจริงของแต่ละหัวข้อ](pictures/17-system-call-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/17-system-call.png)
 
 ## Overview
 

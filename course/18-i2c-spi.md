@@ -2,9 +2,13 @@
 
 Loop 5 Bus และอุปกรณ์ · [← 17 System call](17-system-call.md) · [สารบัญ](README.md) · [19 USB →](19-usb.md)
 
-![บทที่ 18 I2C, SPI: Overview และผัง](pictures/18-i2c-spi-1-overview.png)
+[![บทที่ 18 I2C, SPI ทั้งบทในภาพเดียว](pictures/18-i2c-spi-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/18-i2c-spi.png)
 
-![บทที่ 18 I2C, SPI: โค้ดจริงของแต่ละหัวข้อ](pictures/18-i2c-spi-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 18 I2C, SPI: Overview และผัง](pictures/18-i2c-spi-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/18-i2c-spi.png)
+
+[![บทที่ 18 I2C, SPI: โค้ดจริงของแต่ละหัวข้อ](pictures/18-i2c-spi-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/18-i2c-spi.png)
 
 ## Overview
 

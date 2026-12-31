@@ -2,9 +2,13 @@
 
 Loop 5 Bus และอุปกรณ์ · [← 18 I2C, SPI](18-i2c-spi.md) · [สารบัญ](README.md) · [20 Network →](20-network.md)
 
-![บทที่ 19 USB: Overview และผัง](pictures/19-usb-1-overview.png)
+[![บทที่ 19 USB ทั้งบทในภาพเดียว](pictures/19-usb-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/19-usb.png)
 
-![บทที่ 19 USB: โค้ดจริงของแต่ละหัวข้อ](pictures/19-usb-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 19 USB: Overview และผัง](pictures/19-usb-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/19-usb.png)
+
+[![บทที่ 19 USB: โค้ดจริงของแต่ละหัวข้อ](pictures/19-usb-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/19-usb.png)
 
 ## Overview
 

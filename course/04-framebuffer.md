@@ -2,9 +2,13 @@
 
 Loop 1 Make it work · [← 3 Bus](03-bus.md) · [สารบัญ](README.md) · [5 Text console →](05-text-console.md)
 
-![บทที่ 4 Framebuffer: Overview และผัง](pictures/04-framebuffer-1-overview.png)
+[![บทที่ 4 Framebuffer ทั้งบทในภาพเดียว](pictures/04-framebuffer-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/04-framebuffer.png)
 
-![บทที่ 4 Framebuffer: โค้ดจริงของแต่ละหัวข้อ](pictures/04-framebuffer-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 4 Framebuffer: Overview และผัง](pictures/04-framebuffer-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/04-framebuffer.png)
+
+[![บทที่ 4 Framebuffer: โค้ดจริงของแต่ละหัวข้อ](pictures/04-framebuffer-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/04-framebuffer.png)
 
 ## Overview
 

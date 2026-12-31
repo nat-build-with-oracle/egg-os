@@ -2,9 +2,13 @@
 
 Loop 4 Kernel ขั้นลึก · [← 14 Interrupt](14-interrupt.md) · [สารบัญ](README.md) · [16 Memory management →](16-memory-management.md)
 
-![บทที่ 15 Scheduler: Overview และผัง](pictures/15-scheduler-1-overview.png)
+[![บทที่ 15 Scheduler ทั้งบทในภาพเดียว](pictures/15-scheduler-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/15-scheduler.png)
 
-![บทที่ 15 Scheduler: โค้ดจริงของแต่ละหัวข้อ](pictures/15-scheduler-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 15 Scheduler: Overview และผัง](pictures/15-scheduler-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/15-scheduler.png)
+
+[![บทที่ 15 Scheduler: โค้ดจริงของแต่ละหัวข้อ](pictures/15-scheduler-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/15-scheduler.png)
 
 ## Overview
 
