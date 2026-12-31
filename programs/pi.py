@@ -70,6 +70,14 @@ def judge(card, name):                                      # (is the file syste
     check = subprocess.run([tool("fsck.vfat"), "-n", part], capture_output=True, text=True); os.unlink(part); return check.returncode == 0, sh(tool("mtype"), "-i", card + "@@1M", "::" + name)
 def summed(image): data = open(image, "rb").read(); data += bytes(-len(data) % 4); return data + zlib.crc32(data).to_bytes(4, "little")        # what 13 loads carries its sum at the end
 
+def user_programs():                                        # the programs that 21-egg loads from the card: flat, first instruction first
+    files = {}
+    for f in sorted(glob.glob(os.path.join(here, "egg-user", "*.S"))):
+        n = os.path.basename(f)[:-2]; o = os.path.join(work, n + ".user.o"); b = os.path.join(work, n + ".user.bin")
+        subprocess.run([tool("clang"), "--target=aarch64-none-elf", "-c", f, "-o", o], check=True); subprocess.run([tool("llvm-objcopy"), "-O", "binary", o, b], check=True)
+        files[n.upper() + ".BIN"] = open(b, "rb").read()
+    return files
+
 LONG = b"".join(b"line %04d of a file that is longer than one cluster\n" % n for n in range(200))[:6000]
 def card_for(name):
     p = os.path.join(work, name + ".card")
@@ -77,6 +85,7 @@ def card_for(name):
         a, hangs, works = (summed(build(n) + ".img") for n in ("03-uart", "01-kernel", "13-works")); wrong = bytearray(works); wrong[100] ^= 1
         for more, b in (("-works", works), ("-wrong", wrong), ("", hangs)): make_card(os.path.join(work, name + more + ".card"), {"KERNELA.IMG": a, "KERNELB.IMG": b})
         return p
+    if name == "21-egg": return make_card(p, user_programs())
     return make_card(p, {"HELLO.TXT": b"hello from outside\n", "LONG.TXT": LONG})
 
 def board(name, base, card=None):                           # what is plugged into the emulated board
@@ -86,7 +95,7 @@ def board(name, base, card=None):                           # what is plugged in
     if name == "19-usb": more = ["-device", "usb-kbd,bus=usb-bus.0,port=1"]
     if name == "11-level": more = ["-device", f"loader,addr={symbol(base, 'nothing'):#x},data=0xDEADBEEF,data-len=4"]      # rubbish in .bss, as after a warm start
     return [tool("qemu-system-aarch64"), "-M", "raspi3ap", *more, "-kernel", base + ".img"]
-CARDS = {"08-sdcard", "09-fat32", "10-files", "13-menu"}
+CARDS = {"08-sdcard", "09-fat32", "10-files", "13-menu", "21-egg"}
 
 class Pi:
     def __init__(self, name, base, card=None):
@@ -118,7 +127,7 @@ class Pi:
     def picture(self): f = self.base + ".ppm"; self.ask(f"screendump {f}"); time.sleep(.3); raw = open(f, "rb").read(); w, h = map(int, raw.split(b"\n", 3)[1].split()); return w, h, raw[-w * h * 3:]
     def screen(self):                                       # reads the letters off the picture: every place of 8 x 8 pixels is compared with the font
         w, h, px = self.picture(); font = {tuple(int(v, 16) for v in re.findall(r"0x(\w\w)", l)): chr(32 + k) for k, l in enumerate(l for l in open(os.path.join(here, "font.h")) if l.startswith("    {"))}
-        at = lambda x, y: px[(y * w + x) * 3:][:3] == b"\xff\xff\xff"
+        at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3] == b"\xff\xff\xff"            # both ends: without the second, each look copies the rest of the picture
         return [("".join(font.get(tuple(sum(at(c + x, r + y) << x for x in range(8)) for y in range(8)), "?") for c in range(0, w, 8))).rstrip() for r in range(0, h, 8)]
     def shows(self, what, limit=20):                        # the screen, once these words are on it
         end = time.time() + limit
@@ -156,6 +165,28 @@ def files(pi):
     card = os.path.join(work, "10-files.card"); pi.shows(">"); pi.types("write note.txt kept on the card\r"); one = pi.shows("written"); pi.types("ls\r"); listed = pi.shows("NOTE    TXT"); pi.__exit__()
     with Pi("10-files", pi.base, card) as again: again.shows(">"); again.types("cat note.txt\r"); two = again.shows("kept on")
     clean, text = judge(card, "NOTE.TXT"); return "written" in one and "NOTE    TXT 17" in listed and "kept on the card" in two and text == "kept on the card\n" and clean, f"after power off and on: {[l for l in two if 'kept' in l]}; this computer reads {text!r}, its fsck says {'clean' if clean else 'NOT clean'}"
+def egg(pi):
+    card = os.path.join(work, "21-egg.card"); said = []; clock = lambda: (re.findall(r"\d\d:\d\d:\d\d$", pi.screen()[0]) or [""])[0]
+    def has(what, limit=20): s = pi.shows(what, limit); said.append(any(what in l for l in s)); return s
+    def command(line, answer): pi.types(line + "\r"); return has(answer)
+    s = has("EL1, mmu"); start = any(l.startswith("OS v4") for l in s) and "EL1, mmu 1, cache 1" in s
+    fb = pi.word(symbol(pi.base, "base")); device = pi.word(symbol(pi.base, "l2") + (fb >> 21) * 8) >> 2 & 7 == 1
+    one = clock()
+    for c in "echo typed while the clock runs\r": pi.types(c); time.sleep(.06)
+    has("> echo typed while the clock runs"); two = clock(); ticks = "" < one < two
+    command("ls", "PEEK    BIN"); command("write note.txt kept on the card", "written")
+    command("run hello.bin", "hello from EL0")
+    pi.types("clear\r"); peek = command("run peek.bin", "stopped: it touched the kernel, class 24 at 00080000")
+    refused = "the kernel does not print its memory for me" in peek and "I have read the kernel" not in peek
+    command("echo still here", "still here")
+    pi.types("clear\r"); command("run spin.bin", "spinning"); three = clock(); time.sleep(1.5); four = clock(); ticks = ticks and "" < three < four
+    pi.types("\x03"); has("stopped: Ctrl-C")
+    pi.types("clear\r"); command("run hello.bin", "hello from EL0")
+    command("echo and again", "and again"); left = sum(bin(pi.word(symbol(pi.base, "used") + i)).count("1") for i in range(0, 512, 4)); pi.__exit__()
+    with Pi("21-egg", pi.base, card) as again: again.shows("EL1, mmu"); again.types("cat note.txt\r"); kept = "kept on the card" in again.shows("kept on the card")
+    clean, text = judge(card, "NOTE.TXT")
+    ok = start and device and ticks and refused and all(said) and left == 0 and kept and text == "kept on the card\n" and clean
+    return ok, f"EL1 mmu cache {start}, picture is device memory {device}; clock {one} -> {two} while typing, {three} -> {four} while a program spins; program printed, peek stopped {refused}, Ctrl-C; {said.count(True)}/{len(said)} answers, {left} pages not given back; after power off and on: {kept}, fsck {'clean' if clean else 'NOT clean'}"
 def level(pi): s = pi.hears("\n").strip(); return s == "EL2 _start 00080000 bss 00000000", s + " (there was 0xDEADBEEF before)"
 def bootloader(pi):
     s = pi.hears("\n"); is_ = [pi.word(0x80000), pi.word(0x1000000)]; want = [int.from_bytes(open(f, "rb").read(4), "little") for f in (os.path.join(work, "03-uart.img"), pi.base + ".img")]
@@ -183,7 +214,8 @@ def usb(pi):
     for k in ("h", "e", "l", "l", "o", "spc", "u", "s", "b"): pi.ask(s + k); time.sleep(.25)
     typed = pi.says(.5); return "class 3 keyboard" in first and typed == "hello usb", f"{first.strip()}; the emulated keyboard types 'hello usb', came: {typed!r}"
 PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer": framebuffer, "05-console": console, "06-keyboard": keyboard, "07-shell": shell, "08-sdcard": sdcard, "09-fat32": fat32, "10-files": files, "11-level": level,
-          "12-bootloader": bootloader, "13-menu": menu, "14-interrupt": interrupt, "15-scheduler": scheduler, "16-mmu": mmu, "17-syscall": syscall, "18-i2c": i2c, "18-spi": spi, "19-usb": usb}
+          "12-bootloader": bootloader, "13-menu": menu, "14-interrupt": interrupt, "15-scheduler": scheduler, "16-mmu": mmu, "17-syscall": syscall, "18-i2c": i2c, "18-spi": spi, "19-usb": usb,
+          "21-egg": egg}
 
 def prove(which):
     bad = 0; print("in the emulator, QEMU raspi3ap:")
@@ -209,12 +241,12 @@ def real_card(name):
         if not os.path.exists(os.path.join(work, f)): urllib.request.urlretrieve(FROM + f, os.path.join(work, f + ".new")); os.rename(os.path.join(work, f + ".new"), os.path.join(work, f))
         shutil.copy(os.path.join(work, f), to)
     shutil.copy(os.path.join(here, "config.txt"), to); shutil.copy(build(name) + ".img", os.path.join(to, "kernel8.img"))
-    for more, data in card_files(name).items(): open(os.path.join(to, more), "wb").write(data)
+    for more, data in {**card_files(name), **(user_programs() if name == "21-egg" else {})}.items(): open(os.path.join(to, more), "wb").write(data)
     return f"{to}\nCopy these {len(os.listdir(to))} files onto an SD card with one FAT32 partition. Serial line: GPIO 14 and 15, 115200 baud, 3.3 V. {name} has been seen in the emulator only so far: please tell us what your board shows."
 
 # ---- for the real board without writing a card: a boot loader gets the kernel over the network
 
-WRITES = {"08-sdcard": "block 9", "10-files": "files, and the block of free clusters,", "13-menu": "block 1"}
+WRITES = {"08-sdcard": "block 9", "10-files": "files, and the block of free clusters,", "10-tree": "files, folders, and the block of free clusters,", "13-menu": "block 1", "21-egg": "files, and the block of free clusters,"}
 def lan(name, system=None, watchdog="on"):
     system = system or name
     if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,23}", system) or watchdog not in ("on", "off"): sys.exit("pi.py lan N [NAME] [off]: a name of letters, digits, - _ . up to 24")

@@ -35,6 +35,7 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 | `17-syscall.c` | 6 KB | a program in EL0 prints through `svc`; reading the kernel's memory from there is refused (class 24) |
 | `18-i2c.c` | 0.5 KB | a TMP105 at address 0x48: `0000` at 0 degrees, `1900` at 25 |
 | `18-spi.c` | 0.5 KB | a flash memory answers with its number, EF 40 14 |
+| `21-egg.c` | 31 KB | OS v4, one kernel: EL1, MMU and caches, keyboard by interrupt, a clock and the shell as tasks, `ls`, `cat`, `write` (still there after power off), and `run NAME` for a program from the card in EL0 with its own address space. The programs of `egg-user/`: one prints by system call, one is stopped for reading the kernel, one never gives way until Ctrl-C |
 | `19-usb.c` | 3 KB | a USB keyboard at the port of the board, with no other driver: port reset, descriptors, address, reports; typed `hello usb`, came `hello usb` |
 
 What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`.
