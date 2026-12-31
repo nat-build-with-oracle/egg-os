@@ -505,7 +505,7 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
   `glyph[y] >> x & 1` คือ bit ของ pixel นั้น: 1 เขียนสีตัวอักษร `INK` 0 เขียนสีพื้น `GROUND` ครบ 64 pixel ได้ 1 ตัวอักษร
 
-- 5.3 [screen.h:46](programs/screen.h#L46)
+- 5.3 [screen.h:47](programs/screen.h#L47)
 
   ```
   if (c == '\n' || column == COLUMNS) { column = 0; row++; }
@@ -1075,7 +1075,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:354](programs/pi.py#L354)
+- 11.1 [pi.py:356](programs/pi.py#L356)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
@@ -1838,14 +1838,14 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
   if (d[7] == 16 || d[7] == 32 || d[7] == 64) packet = d[7];
   control(0x00, 5, 1, 0, 0); address = 1; rest(10000);
   …
-  control(0x80, 6, 0x200, d, d[2] | d[3] << 8);
+  control(0x80, 6, 0x200, d, all);
   …
   control(0x00, 9, d[5], 0, 0);
   ```
 
   ค่าที่สองคือ request: 6 คือ GET_DESCRIPTOR `0x100` ถามอุปกรณ์ `0x200` ถาม configuration, 5 คือ SET_ADDRESS, 9 คือ SET_CONFIGURATION หลังจากนี้อุปกรณ์จึงเริ่มทำงาน
 
-- 19.3 [19-usb.c:71](programs/19-usb.c#L71)
+- 19.3 [19-usb.c:73](programs/19-usb.c#L73)
 
   ```
   if (!transfer(1, 1, pid, now, 8)) continue;

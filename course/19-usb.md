@@ -128,7 +128,7 @@ control(0x80, 6, 0x100, d, 8);
 if (d[7] == 16 || d[7] == 32 || d[7] == 64) packet = d[7];
 control(0x00, 5, 1, 0, 0); address = 1; rest(10000);
 …
-control(0x80, 6, 0x200, d, d[2] | d[3] << 8);
+control(0x80, 6, 0x200, d, all);
 …
 control(0x00, 9, d[5], 0, 0);
 ```
@@ -137,7 +137,7 @@ control(0x00, 9, d[5], 0, 0);
 
 ### 19.3 HID
 
-[programs/19-usb.c:71](../programs/19-usb.c#L71)
+[programs/19-usb.c:73](../programs/19-usb.c#L73)
 
 ```c
 if (!transfer(1, 1, pid, now, 8)) continue;
