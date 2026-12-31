@@ -46,17 +46,17 @@ Flow OS เป็นระบบแรกของเราที่ไม่ม
 
 ```mermaid
 flowchart TD
-  P[Raspberry Pi หรือ ESP32] --> Q{มีอะไรรองอยู่ข้างใต้}
+  P[Board] --> Q{Base}
   Q -->|Raspberry Pi OS| A[rpi-vnc-boot]
-  Q -->|Linux ขนาดเล็ก| B[browser-linux]
+  Q -->|Small Linux| B[browser-linux]
   Q -->|OpenWrt| C[rpi-vnc-openwrt]
   C --> D[claw-openwrt]
   D --> D2[openwrt-gpu]
-  Q -->|ไม่มี OS ใช้ Circle| F[rpi-vnc-baremetal]
+  Q -->|Circle| F[rpi-vnc-baremetal]
   F --> G[flow-os-pi]
   G --> H[net-boot-pi]
-  H --> I[wasi-pi · hatcher-os · voice-pi · claw-pi]
-  Q -->|ไม่มี OS ไม่มี library| X[Egg OS]
+  H --> I[wasi-pi, hatcher-os, voice-pi, claw-pi]
+  Q -->|No library| X[Egg OS]
   Q -->|ESP32| S[thai-stt-esp32]
 ```
 
