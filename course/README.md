@@ -204,7 +204,7 @@ Raspberry Pi 3 A+ · AArch64 · C และ assembly
  │ 15   Scheduler             หลาย task สลับกันทำงาน
  │        │                     context switch, round-robin
  │        ▼
- │ 16   Memory management     แต่ละ task มี memory ของตัวเอง
+ │ 16   Memory management     แปลง address ผ่าน page table
  │        │                     page table, MMU, cache
  │        ▼
  │ 17   System call           โปรแกรมขอให้ kernel ทำงานแทน

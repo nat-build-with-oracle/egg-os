@@ -257,7 +257,7 @@ Register ของอุปกรณ์อยู่ที่ address คงท�
 **Overview**
 
 Bus คือสายสัญญาณกับข้อกำหนดการรับส่งข้อมูลระหว่างอุปกรณ์  
-บทนี้ดูภาพรวมของทุก bus แล้วใช้งานจริงเฉพาะ UART รายละเอียดที่เหลืออยู่ใน Loop 5
+บทนี้ใช้งานจริงเฉพาะ UART ส่วน SD อยู่ในบทที่ 8, I2C กับ SPI บทที่ 18 และ USB บทที่ 19
 
 - [ ] 3.1 Memory-mapped I/O: CPU เข้าถึงอุปกรณ์ผ่าน address
 - [ ] 3.2 ชนิดของ bus: UART, I2C, SPI, SD, USB
@@ -536,11 +536,12 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 **Overview**
 
 Loop 1 ใช้ keyboard ของคอมพิวเตอร์ ส่งตัวอักษรเข้าบอร์ดทาง UART  
-USB keyboard อยู่ในบทที่ 19 เพราะต้องมี interrupt และ USB driver ก่อน
+`06-keyboard.S` ทำข้อ 6.1 ถึง 6.3 และส่งตัวอักษรกลับทาง UART ส่วนจอกับ line buffer อยู่ใน `07-shell.c`  
+USB keyboard อยู่ในบทที่ 19 เพราะต้องมี USB driver ก่อน
 
 - [ ] 6.1 UART RX: ตัวอักษรเข้าทาง GPIO 15 แล้วเก็บใน RX FIFO
 - [ ] 6.2 Polling: ตรวจ RXFE จนมีข้อมูล แล้วอ่าน DR
-- [ ] 6.3 Echo: print ตัวอักษรที่รับได้บนจอ
+- [ ] 6.3 Echo: ส่งตัวอักษรที่รับได้กลับไปให้คนพิมพ์เห็น
 - [ ] 6.4 Line buffer: เก็บทั้งบรรทัด, backspace, Enter
 
 **Technical**
@@ -619,8 +620,8 @@ USB keyboard อยู่ในบทที่ 19 เพราะต้องม
 
 **To do**
 
-- [ ] พิมพ์บน keyboard แล้วเห็นตัวอักษรบนจอ
-- [ ] แก้ข้อความด้วย backspace ได้
+- [ ] `just run 6` พิมพ์บน keyboard แล้วเห็นตัวอักษรใน terminal
+- [ ] `just screen 7` แก้ข้อความด้วย backspace ได้
 
 ### บทที่ 7 Shell
 
