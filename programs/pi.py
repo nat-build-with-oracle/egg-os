@@ -363,6 +363,122 @@ def network(pi):
           and "wrong sum, nothing" in texts["/flip"] and "too long" not in texts["/flip"] and "not as long" in texts["/huge"] and "not as long" in texts["/cut"] and "HTTP 404: no file" in texts["/none"] and "GET /good HTTP/1.0" in asked)
     short = lambda s: " / ".join(s.strip().split("\n")[3:])
     return ok, f"mac, ip 10.0.2.15; clean: {short(clean)}; bad wire ({', '.join(done)}): {short(rough)}; " + "; ".join(f"{p}: {short(s)}" for p, s in texts.items())
+SPLIT = r'''// A model of the controller, of a high speed hub at address 1 and of a low speed keyboard at its port 3 (address 2). Time is counted, not real
+#include "pi.h"
+static u32 now; static volatile u32 cells[1024];
+static volatile u32 *reg(u64 a);
+static u32 model_time(void) { return ++now; }
+static void model_rest(u32 us) { now += us; }
+#undef REG
+#define REG(a) (*reg(a))
+#define micros model_time
+#define rest model_rest
+static void print_char(char c) {}
+#include "usb.h"
+#define CELL(r) cells[((r) - USB) / 4]
+
+static const char *broken;                          // the first rule that was not kept
+static void rule(int kept, const char *what) { if (!kept && !broken) broken = what; }
+enum { EMPTY, WAITING, OLD, R_ACK, R_NAK, R_DATA, R_ERR };
+static struct { u32 state, at, what, len, pid, from, frame, fetched; u8 data[8]; } tt[2];       // the two places of the hub: for endpoint 0, for interrupts
+static u32 starts, runs, cleared, no_room, naks, lose, skip, late, bad, keys;        // what happened, and what shall go wrong
+static u8 ask[8], answer[18]; static u32 sent, device_pid, key_pid;
+
+static void device(u32 k, u32 in, u32 pid) {        // the hub speaks to the keyboard
+    tt[k].what = R_ACK; tt[k].len = 0; runs++;
+    if (k) {
+        tt[k].what = !keys ? R_NAK : bad ? (bad--, R_ERR) : R_DATA;
+        if (tt[k].what != R_DATA) return;
+        tt[k].len = 8; tt[k].pid = key_pid; for (int i = 0; i < 8; i++) tt[k].data[i] = i == 2 ? keys : 0;
+        key_pid = 2 - key_pid; keys++;              // it has its receipt, from the hub
+    } else if (pid == SETUP) { for (int i = 0; i < 8; i++) ask[i] = dma[i]; sent = 0; device_pid = DATA1; }
+    else if (in && naks) { naks--; tt[k].what = R_NAK; }
+    else if (in) {
+        u32 left = ask[6] - sent; tt[k].what = R_DATA; tt[k].len = left < 8 ? left : 8; tt[k].pid = device_pid;
+        for (u32 i = 0; i < tt[k].len; i++) tt[k].data[i] = answer[sent + i];
+        sent += tt[k].len; device_pid = 2 - device_pid;
+    }
+}
+static u32 transaction(u32 c, u32 split) {          // what HAPPENED says after it
+    u32 size = CELL(SIZE), n = size & 0x7FFFF, pid = size >> 29 & 3, in = c >> 15 & 1, k = (c >> 18 & 3) == INTERRUPT;
+    if (k) while ((now / 125 & 1) != (c >> 29 & 1)) now++;          // it waits for its microframe
+    u32 micro = now / 125 & 7, frame = now / 1000;
+    now += 5;
+    if (!(split >> 31)) {                           // to the hub itself
+        rule((c >> 22 & 127) == 1, "no split for the keyboard");
+        if (pid == SETUP && dma[1] == 8) {          // CLEAR_TT_BUFFER, table 11-18
+            rule(dma[0] == 0x23 && dma[2] == 2 << 4 && !(dma[3] & 0x7F) && dma[4] == 1 && !dma[5] && !dma[6], "CLEAR_TT_BUFFER");
+            cleared |= 1 << (dma[3] >> 7); tt[0].state = EMPTY;
+        }
+        return DONE | ACKED;
+    }
+    rule((split & 0x7F) == 3 && (split >> 7 & 0x7F) == 1 && (split >> 14 & 3) == 3, "HCSPLT");
+    rule(c >> 17 & 1 && (c >> 22 & 127) == 2, "low speed bit, address");
+    if (!(split >> 16 & 1)) {                       // start split
+        starts++;
+        if (k) rule(micro != 6, "a start in microframe 6");
+        if (!k && no_room) { no_room--; return NAKED; }
+        if (!k && tt[k].state == WAITING) return ACKED;             // it has this one already
+        device(k, in, pid); tt[k].state = WAITING; tt[k].from = micro; tt[k].frame = frame; tt[k].fetched = 8;
+        tt[k].at = k ? micro + 2 + late : now + 300;
+        return ACKED;
+    }
+    rule(in || !n, "data in a complete split");
+    if (k) {                                        // the result can be fetched from the second microframe after the start on
+        rule(tt[k].fetched != micro, "two in one microframe"); tt[k].fetched = micro;
+        if (frame != tt[k].frame || micro < tt[k].at || micro > tt[k].from + 4 || tt[k].state != WAITING) return NOTYET;
+    } else if (tt[k].state == EMPTY) return STALLED;
+    else if ((int)(now - tt[k].at) < 0) return NOTYET;
+    tt[k].state = OLD;
+    if (lose && !(skip && skip--)) { lose--; return GARBLED; }
+    if (tt[k].what == R_NAK) return NAKED;
+    if (tt[k].what == R_ERR) return GARBLED;
+    if (tt[k].what == R_ACK) return DONE | ACKED;
+    if (tt[k].pid != pid) return 1 << 10;           // data toggle error
+    for (u32 i = 0; i < tt[k].len; i++) dma[i] = tt[k].data[i];
+    CELL(SIZE) = size - tt[k].len;
+    return DONE | ACKED;
+}
+static volatile u32 *reg(u64 a) {                   // first what the last write has set going
+    static volatile u32 other;
+    now++;
+    if (a < USB || a >= USB + 4096) { other = 0; return &other; }
+    if (CELL(HAPPENED) == 0xFFFFFFFF) CELL(HAPPENED) = 0;
+    u32 c = CELL(CHANNEL);
+    if (c >> 31) { CELL(CHANNEL) = c & 0x7FFFFFFF; CELL(HAPPENED) = HALTED | transaction(c, CELL(SPLIT)); }
+    CELL(FRAME) = now / 125 & 0x3FFF;
+    return &CELL(a);
+}
+static void result(const char *what, int right) { say(what); say(broken ? " WRONG: " : right ? " ok\n" : " WRONG\n"); if (broken) { say(broken); say("\n"); } broken = 0; }
+
+void main(void) {
+    uart_on(); u8 got[18], now_[8]; int same;
+    struct device *hub = &devices[0], *k = &devices[1];
+    hub->used = 1; hub->kind = HUB; hub->speed = HIGH; hub->packet = 64;
+    k->used = 1; k->kind = KEYBOARD; k->speed = LOW; k->packet = 8; k->tt_hub = 1; k->tt_port = 3; k->ep = 1; k->size = 8;
+    for (int i = 0; i < 18; i++) answer[i] = i * 13 + 1;
+    #define READ (same = request(k, 0x80, 6, 0x100, 0, got, 18) == 18, ({ for (int i = 0; i < 18; i++) same &= got[i] == answer[i]; }), same)
+    same = READ; result("descriptor", same && runs == 5 && starts == 5);
+    runs = 0; naks = 3; no_room = 2; same = READ; result("NAK, no room", same && runs == 8);
+    int each = 1;                                   // the answer to a complete split is lost twice, in each of the five steps
+    for (u32 step = 0; step < 5; step++) {
+        for (int i = 0; i < 18; i++) got[i] = 0;
+        runs = 0; skip = step; lose = 2;
+        each &= READ; each &= runs == 5 && !lose;
+    }
+    result("lost answers", each);
+    cleared = 0; lose = 1000; same = request(k, 0x80, 6, 0x100, 0, got, 18) < 0; lose = 0; result("given up, buffer cleared", same && cleared == 3);
+    same = READ; result("and it works again", same);
+    same = 1; for (int i = 0; i < 40; i++) { now += 37 * i; same &= poll(k, now_, 8) == NAK; } result("no key", same);
+    same = 1; for (int i = 0; i < 40; i++) { now += 37 * i; keys = i + 4; late = i & 1; same &= poll(k, now_, 8) == 8 && now_[2] == i + 4; } result("keys", same);
+    keys = 9; bad = 1; same = poll(k, now_, 8) == FAILED && poll(k, now_, 8) == 8 && now_[2] == 9; result("ERR, then the same key", same);
+    lose = 1; same = poll(k, now_, 8) < 0 && poll(k, now_, 8) < 0 && poll(k, now_, 8) == 8; result("a lost report: one more is refused, then in step", same);
+    say("end\n");
+}
+'''
+def split():                                                # usb.h itself, with this model in place of the registers
+    base = build("19-keyboard", [("19-keyboard.c", open(os.path.join(here, "19-keyboard.c"), encoding="utf-8").read(), SPLIT)])
+    with Pi("03-uart", base) as pi: return pi.hears("end\n", 30).strip().split("\n")[:-1]
 def usb_keyboard(pi):                                       # through a hub; unplugged and plugged in again, the hub too
     def until(what, limit=10):                              # all that came until these words
         end = time.time() + limit; s = ""
@@ -372,6 +488,7 @@ def usb_keyboard(pi):                                       # through a hub; unp
         for k in keys: pi.ask("sendkey " + k); time.sleep(.25)
     def plug(what, port, name): pi.ask(f"device_add {what},id={name},bus=usb-bus.0,port={port}")
     start = until("port 1.2 0627:0001 full speed keyboard\n"); seen = {}
+    said = split(); seen["split transactions, in the model"] = len(said) == 9 and all(l.endswith(" ok") for l in said); model = f"; split transactions against a model: {len(said)} cases" + "".join(", " + l for l in said if not l.endswith(" ok"))
     press("shift-h", "e", "l", "l", "o", "spc", "shift-1", "shift-slash", "7", "x", "backspace", "ret"); one = pi.says(.5)
     seen["shift and symbols"] = one == "Hello !?7x\b \b\n"
     pi.ask("sendkey a 1200"); held = pi.says(2)             # held down: once, after half a second again and again
@@ -380,7 +497,7 @@ def usb_keyboard(pi):                                       # through a hub; unp
     pi.m.settimeout(20)
     try: plug("usb-kbd", "1.2", "second")
     except TimeoutError:                                    # QEMU 8.2 stands still when something is plugged into a hub again; 11 does it
-        wrong = [k for k, v in seen.items() if not v]; return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; unplugged; this QEMU stands still when it is plugged in again, so the rest is not tried" + (f"; NOT: {wrong}" if wrong else "")
+        wrong = [k for k, v in seen.items() if not v]; return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; unplugged; this QEMU stands still when it is plugged in again, so the rest is not tried" + model + (f"; NOT: {wrong}" if wrong else "")
     back = until("keyboard\n"); press("shift-a", "g", "a", "i", "n"); two = pi.says(.5)
     seen["plug again"] = "port 1.2 0627:0001 full speed keyboard" in back and two == "Again"
     for name in ("second", "mouse", "hub"): pi.ask("device_del " + name)
@@ -390,7 +507,7 @@ def usb_keyboard(pi):                                       # through a hub; unp
     seen["hub behind hub"] = "port 1.3 0409:55aa full speed hub" in deep and three == "two_"
     seen["at the start"] = "port 1 0409:55aa full speed hub" in start and "not used" in start and "port 1.2 0627:0001 full speed keyboard" in start
     wrong = [k for k, v in seen.items() if not v]
-    return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; after unplug and plug {two!r}; behind two hubs {three!r}" + (f"; NOT: {wrong}" if wrong else "")
+    return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; after unplug and plug {two!r}; behind two hubs {three!r}" + model + (f"; NOT: {wrong}" if wrong else "")
 def tree(pi):                                               # in a file of its own: three cards and many commands
     sys.path.insert(0, here); import tree_proof; return tree_proof.proof(sys.modules[__name__], pi)
 PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer": framebuffer, "05-console": console, "06-keyboard": keyboard, "07-shell": shell, "08-sdcard": sdcard, "09-fat32": fat32, "10-files": files, "10-tree": tree, "11-level": level,
