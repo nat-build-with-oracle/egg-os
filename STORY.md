@@ -69,14 +69,14 @@ flowchart TD
 | [5. flow-os-wasm](#5-flow-os-wasm) | เบราว์เซอร์ | ไม่ต้องใช้บอร์ด | เปิดแล้ว |
 | [6. board-os-template](#6-board-os-template) | ทั้งสามแบบ | ยัง | เปิดแล้ว |
 | [7. thai-stt-esp32](#7-thai-stt-esp32) | ESP32 | แล้ว | เปิดแล้ว |
-| [8. cat-lab-wifi-stick](#8-cat-lab-wifi-stick) | Circle | แล้ว ผ่านสาย LAN | ยังไม่เปิด |
-| [9. net-boot-pi](#9-net-boot-pi) | Circle | แล้ว | ยังไม่เปิด |
-| [10. wasi-pi](#10-wasi-pi) | Circle | ยัง | ยังไม่เปิด |
-| [11. hatcher-os](#11-hatcher-os) | Circle | ยัง | ยังไม่เปิด |
-| [12. voice-pi](#12-voice-pi) | Circle | แล้ว รุ่นก่อนหน้า | ยังไม่เปิด |
-| [13. browser-linux](#13-browser-linux) | Linux เล็ก | แล้ว ผ่านสาย LAN | ยังไม่เปิด |
-| [14. claw-pi](#14-claw-pi) | Circle | แล้ว | ยังไม่เปิด |
-| [15. claw-openwrt และ openwrt-gpu](#15-claw-openwrt-และ-openwrt-gpu) | OpenWrt | แล้ว | ยังไม่เปิด |
+| [8. cat-lab-wifi-stick](#8-cat-lab-wifi-stick) | Circle | แล้ว ผ่านสาย LAN | เปิดแล้ว |
+| [9. net-boot-pi](#9-net-boot-pi) | Circle | แล้ว | เปิดแล้ว |
+| [10. wasi-pi](#10-wasi-pi) | Circle | ยัง | เปิดแล้ว |
+| [11. hatcher-os](#11-hatcher-os) | Circle | ยัง | เปิดแล้ว |
+| [12. voice-pi](#12-voice-pi) | Circle | แล้ว รุ่นก่อนหน้า | เปิดแล้ว |
+| [13. browser-linux](#13-browser-linux) | Linux เล็ก | แล้ว ผ่านสาย LAN | เปิดแล้ว |
+| [14. claw-pi](#14-claw-pi) | Circle | แล้ว | เปิดแล้ว |
+| [15. claw-openwrt และ openwrt-gpu](#15-claw-openwrt-และ-openwrt-gpu) | OpenWrt | แล้ว | เปิดแล้ว |
 | [16. Egg OS](#16-egg-os) | ไม่มีอะไรเลย | ยัง | repository นี้ |
 
 ## 1. rpi-vnc-boot
@@ -171,7 +171,7 @@ Raspberry Pi OS ที่เปิดเครื่องแล้วแสด�
 2. จอแสดง IP address ตัวใหญ่
 3. จอของคอมพิวเตอร์อีกเครื่องขึ้นมา
 
-**Source:** ยังไม่เปิด
+**Source:** [`bare-metal/cat-lab-wifi-stick`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/cat-lab-wifi-stick) · [`src/`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/cat-lab-wifi-stick/src)
 
 ## 9. net-boot-pi
 
@@ -185,7 +185,7 @@ Bootloader ของเรา เขียน SD card ครั้งเดี�
 2. โหลดระบบผ่าน HTTP เก็บใน RAM
 3. ตรวจ SHA-256 กับลายเซ็น แล้วเริ่มระบบนั้น
 
-**Source:** ยังไม่เปิด เป็นตัวถัดไปที่จะเปิด
+**Source:** [`bare-metal/net-boot-pi`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/net-boot-pi) · [`src/`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/net-boot-pi/src)
 
 ## 10. wasi-pi
 
@@ -197,7 +197,7 @@ Bootloader ของเรา เขียน SD card ครั้งเดี�
 2. net-boot-pi โหลด wasi-pi แล้ว wasi-pi โหลดโปรแกรมต่อ
 3. ตรวจลายเซ็นแล้วรัน
 
-**Source:** ยังไม่เปิด
+**Source:** [`bare-metal/wasi-pi`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/wasi-pi) · [`src/`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/wasi-pi/src)
 
 ## 11. hatcher-os
 
@@ -209,7 +209,7 @@ Bootloader ของเรา เขียน SD card ครั้งเดี�
 2. ต่อ MQTT broker
 3. ข้อความที่เข้าและออกขึ้นบนจอ
 
-**Source:** ยังไม่เปิด
+**Source:** [`bare-metal/hatcher-os`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/hatcher-os) · [`src/`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/hatcher-os/src)
 
 ## 12. voice-pi
 
@@ -221,7 +221,7 @@ Bootloader ของเรา เขียน SD card ครั้งเดี�
 2. เสียงไปที่คอมพิวเตอร์ในเครือข่ายเดียวกัน
 3. ข้อความกลับมาขึ้นจอ
 
-**Source:** ยังไม่เปิด
+**Source:** [`bare-metal/voice-pi`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/voice-pi) · [`src/`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/voice-pi/src)
 
 ## 13. browser-linux
 
@@ -233,7 +233,7 @@ Raspberry Pi ที่เปิดเบราว์เซอร์ให้ AI 
 2. ให้ agent ต่อเข้ามาด้วย token
 3. หน้าเว็บที่ agent เปิดขึ้นบนจอ
 
-**Source:** ยังไม่เปิด
+**Source:** [`small-linux/browser-linux`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/browser-linux) · [`root/`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/browser-linux/root)
 
 ## 14. claw-pi
 
@@ -245,7 +245,7 @@ Raspberry Pi ที่เปิดเบราว์เซอร์ให้ AI 
 2. ส่งข้อความไปให้ agent ในคอมพิวเตอร์อีกเครื่อง
 3. คำตอบขึ้นบนจอ
 
-**Source:** ยังไม่เปิด
+**Source:** [`bare-metal/claw-pi`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/claw-pi) · [`src/`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/claw-pi/src) · [rtc-pi](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/bare-metal/rtc-pi) ภาพและเสียงไปเบราว์เซอร์
 
 ## 15. claw-openwrt และ openwrt-gpu
 
@@ -255,7 +255,7 @@ Raspberry Pi ที่เปิดเบราว์เซอร์ให้ AI 
 2. ชิปกราฟิกวาดลูกกลม
 3. พูดกับบอร์ด agent ในบอร์ดส่งคำถามไปให้โมเดล แล้วตอบ
 
-**Source:** ยังไม่เปิด
+**Source:** [`small-linux/claw-openwrt`](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/claw-openwrt) · [openwrt-gpu](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/openwrt-gpu) · [claw-linux](https://github.com/nat-build-with-oracle/egg-os-systems/tree/main/small-linux/claw-linux)
 
 ## 16. Egg OS
 
