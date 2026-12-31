@@ -28,6 +28,7 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 | `11-level.c` | 0.9 KB | EL2, `_start` at 0x80000, and a variable in .bss is 0 although 0xDEADBEEF was there before |
 | `12-bootloader.S` | 232 byte | moved itself from 0x80000 to 0x1000000, put program 03 at 0x80000 and started it: `Hello` |
 | `13-menu.c` | 8 KB | nobody types: kernel A. B has one wrong bit: A. B hangs: the watchdog resets the board after 5.0 s, then A (QEMU 11.2). B works: from then on B |
+| `13-reset.c` | 4 KB | `k` keeps a mark on the card. `r` restarts by the watchdog: still kept. `f` forgets it, reads that back, and restarts: nothing kept |
 | `14-interrupt.c` | 5 KB | EL1; the timer counts seconds while typed letters come in, both by interrupt |
 | `15-scheduler.c` | 5 KB | two tasks that never give way change about 90 times in a second |
 | `16-mmu.c` | 9 KB | MMU and caches on, the UART still works; written at 0x403010, read at 0x801010; the page after it gives a data abort (class 25) |

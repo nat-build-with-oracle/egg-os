@@ -85,7 +85,7 @@ def board(name, base, card=None):                           # what is plugged in
     if name == "19-usb": more = ["-device", "usb-kbd,bus=usb-bus.0,port=1"]
     if name == "11-level": more = ["-device", f"loader,addr={symbol(base, 'nothing'):#x},data=0xDEADBEEF,data-len=4"]      # rubbish in .bss, as after a warm start
     return [tool("qemu-system-aarch64"), "-M", "raspi3ap", *more, "-kernel", base + ".img"]
-CARDS = {"08-sdcard", "09-fat32", "10-files", "13-menu"}
+CARDS = {"08-sdcard", "09-fat32", "10-files", "13-menu", "13-reset"}
 
 class Pi:
     def __init__(self, name, base, card=None):
@@ -167,6 +167,10 @@ def menu(pi):
     if t < 2: return ok, s + "; this QEMU resets at once, only from 11.2 on it counts, so the rest is not tried"
     with Pi("13-menu", pi.base, card % "-works") as pi: pi.hears("? "); pi.types("b"); three = pi.hears("works\n"); time.sleep(7); three += pi.says(0); pi.ask("system_reset"); three += pi.hears("works\n")          # longer than the watchdog waits; then b is the usual one
     return ok and 4 < t < 9 and three == "b: this is b, it works\na or b? b: this is b, it works\n", s + f"; b works: {three!r}"
+def reset(pi):
+    said = pi.hears("? ")
+    for key in "krfr": pi.types(key); said += pi.hears("? ")                                                                                   # keep, restart, factory reset, restart
+    return said == "nothing kept\nk, r or f? keep\nk, r or f? restart\nkept\nk, r or f? factory reset\nnothing kept\nk, r or f? restart\nnothing kept\nk, r or f? ", said.strip().replace("\n", " / ")
 def interrupt(pi):
     first = pi.hears("\n"); time.sleep(.2); pi.types("cat"); s = pi.says(3.3); dots = s.count("."); return first == "EL1\n" and s.replace(".", "") == "cat" and 3 <= dots <= 4, f"{first.strip()}; in 3.5 s: {s!r}: one dot for a second, the letters come between them"
 def scheduler(pi):
@@ -182,7 +186,7 @@ def usb(pi):
     for k in ("h", "e", "l", "l", "o", "spc", "u", "s", "b"): pi.ask(s + k); time.sleep(.25)
     typed = pi.says(.5); return "class 3 keyboard" in first and typed == "hello usb", f"{first.strip()}; the emulated keyboard types 'hello usb', came: {typed!r}"
 PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer": framebuffer, "05-console": console, "06-keyboard": keyboard, "07-shell": shell, "08-sdcard": sdcard, "09-fat32": fat32, "10-files": files, "11-level": level,
-          "12-bootloader": bootloader, "13-menu": menu, "14-interrupt": interrupt, "15-scheduler": scheduler, "16-mmu": mmu, "17-syscall": syscall, "18-i2c": i2c, "18-spi": spi, "19-usb": usb}
+          "12-bootloader": bootloader, "13-menu": menu, "13-reset": reset, "14-interrupt": interrupt, "15-scheduler": scheduler, "16-mmu": mmu, "17-syscall": syscall, "18-i2c": i2c, "18-spi": spi, "19-usb": usb}
 
 def prove(which):
     bad = 0; print("in the emulator, QEMU raspi3ap:")
