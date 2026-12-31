@@ -40,7 +40,16 @@ SYSTEMS = [ # name, what, picture, source or None
 HELP = [(1, "ลองบน Raspberry Pi 3 ตัวจริง"), (2, "อ่านหลักสูตรแล้วบอกจุดที่ไม่เข้าใจ"), (3, "ตรวจและปรับบทเรียน"), (4, "รวมทุกส่วนเป็น OS ตัวเดียว"), (5, "Network: USB LAN adapter, DHCP, TCP"), (6, "USB keyboard ของจริง"), (7, "FAT32: ชื่อไฟล์ยาว, directory ย่อย"), (8, "ภาษาไทยบนจอ")]
 
 def slug(c): return f"{int(c['n']):02d}-" + re.sub(r"[^\w]+", "-", c["name"]).strip("-").lower()
-def zoom(big, small, words): return f'<a class="zoom" href="{e(big)}"><img src="{e(small)}" loading="lazy" alt="{e(words)}"></a>'
+def size(f):  # width and height out of a PNG or a JPEG: the page keeps their place before they are loaded, so a jump in the menu lands where it should
+    if f.startswith("http"): return ""
+    d = open(f, "rb").read()
+    if d[:4] == b"\x89PNG": w, h = int.from_bytes(d[16:20], "big"), int.from_bytes(d[20:24], "big")
+    else:
+        i = 2
+        while not (0xC0 <= d[i + 1] <= 0xC3): i += 2 + int.from_bytes(d[i + 2:i + 4], "big")
+        h, w = int.from_bytes(d[i + 5:i + 7], "big"), int.from_bytes(d[i + 7:i + 9], "big")
+    return f' width="{w}" height="{h}"'
+def zoom(big, small, words): return f'<a class="zoom" href="{e(big)}"><img src="{e(small)}"{size(small)} loading="lazy" alt="{e(words)}"></a>'
 def course():
     out = []
     for p in loops:
@@ -61,6 +70,7 @@ text = open("site/template.html", encoding="utf-8").read()
 for k, v in fill.items(): text = text.replace(f"@@{k}@@", v)
 assert "@@" not in text
 for f in set(re.findall(r'(?:src|href)="((?:pictures|course|site)/[^"]+)"', text)) | {m[k] for m in moments for k in ("img", "big") if m.get(k, "http")[:4] != "http"}: assert os.path.exists(f), f
+for rule in re.findall(r"[^{}]+\{[^{}]*overflow(?:-[xy])?: (?:auto|scroll)[^{}]*\}", open("site/site.css").read()): assert "scrollbar-" in rule, "a box that scrolls has to say how its scrollbar looks, else it gets the one of the page: " + rule.strip()[:80]
 if "--check" in sys.argv:
     ok = os.path.exists("index.html") and open("index.html", encoding="utf-8").read() == text; print("site: ok" if ok else "index.html is old: run tools/site.py"); sys.exit(not ok)
 open("index.html", "w", encoding="utf-8").write(text); print("index.html:", len(text) // 1024, "KB,", len(set(re.findall(r'<img src="([^"]+)"', text)) | {m["img"] for m in moments}), "pictures,", len(moments), "moments")
