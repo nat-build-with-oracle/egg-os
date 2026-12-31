@@ -1,6 +1,6 @@
 """The real programs/usb.h and 19-keyboard.c, unchanged, against a model of the USB of the board (model.cpp). On this PC, no board.
     python3 tests/run.py usb                 one line for each case
-    python3 tests/run.py usb broken          break a copy in many places: does the model notice each one?
+    python3 tests/run.py usb broken [FILE]   break a copy in many places: does the model notice each one?
     python3 tests/run.py usb mended          the mends that we propose, in a copy
     python3 tests/run.py usb with FILE       another usb.h
 It needs a C++ compiler: clang++, or the one that CXX names. COUNTS=1 shows the split transactions of each case."""
@@ -12,10 +12,10 @@ programs = here.parent.parent / "programs"
 
 # (what is broken, the line as it is, the line as it is not allowed to be). All in usb.h
 BROKEN = [
-    ("the complete split goes out one microframe too early", "until_microframe(2 + i);", "until_microframe(1 + i);"),
-    ("the start split goes out in microframe 6", "until_microframe(0);", "until_microframe(5);"),
+    ("the complete split goes out one microframe too early", "until_microframe(2 + i", "until_microframe(1 + i"),
+    ("the start split goes out in microframe 6", "until_microframe(0", "until_microframe(5"),
     ("the start split goes out in any microframe", "if (type == INTERRUPT) until_microframe(0);", ""),
-    ("only one complete split, NYET is the end", "type == INTERRUPT ? 3 : 500", "1"),
+    ("only one complete split, NYET is the end", " ? 3 : 500)", " ? 1 : 1)"),
     ("the bit for a complete split is missing", "split | 1 << 16", "split"),
     ("the hub address stands in the wrong bits", "d->tt_hub << 7", "d->tt_hub << 8"),
     ("the port of the hub is missing", "d->tt_hub << 7 | d->tt_port", "d->tt_hub << 7"),
@@ -126,12 +126,19 @@ def main(argv):
                     print("mend: ", name)
             return run(usb, folder)
         if argv[0] == "broken":
+            if len(argv) == 2:
+                usb = pathlib.Path(argv[1]).read_text()
             before = [ok for ok, _ in cases(build(folder, usb))]
-            missed = 0
+            missed = tried = 0
             for name, old, new in BROKEN:           # it counts only when a case that is ok today becomes wrong
+                if usb.count(old) != 1:
+                    print(f"-     {name}: this usb.h has other lines there, not tried")
+                    continue
+                tried += 1
                 now = [ok for ok, _ in cases(build(folder, change(usb, old, new)))]
                 bad = sum(was and not ok for was, ok in zip(before, now))
                 missed += not bad
                 print(f"{'ok   ' if bad else 'WRONG'} {name}: {bad} of {sum(before)} cases say WRONG", flush=True)
-            return 1 if missed else 0
+            print(f"{tried - missed} of {tried} broken copies noticed, in the model on a PC")
+            return 1 if missed or tried < 5 else 0
         sys.exit(__doc__)

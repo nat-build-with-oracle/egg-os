@@ -398,7 +398,7 @@ enum { TOO_LONG = 256, MISSED_FRAME = 512, WRONG_TOGGLE = 1024, TRANS_ERROR = 12
 
 static void channel_ends(void *, int id) { if (ch.busy && ch.id == (id >> 16)) { ch.busy = false; ch.happened |= (id & 0xFFFF) | HALTED; ch.character &= ~(3u << 30); } }
 static void end(u32 bits, ns after) { at(now + after, channel_ends, 0, ch.id << 16 | bits); }
-static u8 *ram() { return dma + ((ch.memory & 0x3FFFFFFF) - (u32)((u64)dma & 0x3FFFFFFF)); }
+static u8 *ram() { return (u8 *)dma + ((ch.memory & 0x3FFFFFFF) - (u32)((u64)dma & 0x3FFFFFFF)); }
 
 static void host_gets(const Answer &a, int size) {           // data on its way into RAM
     int asked = ch.size & 0x7FFFF, pid = ch.size >> 29 & 3;
@@ -486,7 +486,7 @@ static void channel_write(u32 v) {
     rule(!ch.happened, "old bits in HCINT when a channel starts (dwc2, hcd.c)");
     rule((ch.size >> 19 & 0x3FF) == 1, "not one packet");
     rule(!(ch.memory & 3), "HCDMA is not a whole word");
-    rule(ch.memory >> 30 == 3 && ram() >= dma && ram() < dma + sizeof dma, "HCDMA is not a bus address of the buffer (BCM2837 peripherals, 1.2.4)");
+    rule(ch.memory >> 30 == 3 && ram() >= (u8 *)dma && ram() < (u8 *)dma + sizeof dma, "HCDMA is not a bus address of the buffer (BCM2837 peripherals, 1.2.4)");
     rule((v >> 20 & 3) != 0, "EC/MC is 0 (dwc2)");
     rule(ahb >> 5 & 1, "DMA is off");
     rule(!(ch.size & 0x7FFFF) || !(v >> 15 & 1) || (ch.size & 0x7FFFF) % (v & 0x7FF) == 0, "an IN has no room for whole packets (dwc2, hcd.c)");
@@ -529,7 +529,7 @@ static u32 reg_read(u32 a) {
     pass(150);
     switch (a) {
     case MAILBOX: return 8;
-    case MAILBOX + 0x18: return 0;
+    case MAILBOX + 0x18: case MAILBOX + 0x38: return 0;
     case RESET: return powered ? 1u << 31 | (now < flush_until ? core_reset_until : 0) : 0;
     case AHB: return ahb; case CONFIG: return config; case HOST: return host; case CLOCKS: return 0;
     case RXSIZE: return rxsize; case TXSIZE: return txsize; case PERIODIC: return periodic_size;
@@ -605,8 +605,12 @@ static bool matches(const char *want, const char *got) {        // x{2,4}: two t
     return !*got;
 }
 static void show(const char *label, const char *s) { printf("        %s", label); for (; *s; s++) *s == '\n' ? printf("\\n") : putchar(*s); printf("\n"); }
+static void once_only() {                           // a driver may try a silent device again: the line that says so counts once
+    static const char line[] = "port 1.3 does not answer\n"; const int n = sizeof line - 1;
+    for (char *p = said; (p = strstr(p, line)); ) if (!strncmp(p + n, line, n)) memmove(p, p + n, strlen(p + n) + 1); else p += n;
+}
 static void finish() {
-    said[said_count] = 0;
+    said[said_count] = 0; once_only();
     bool same = matches(running->want, said), left = inject.lose_ss_control || inject.lose_ss_interrupt || inject.lose_cs_control || inject.lose_cs_token || inject.lose_cs_data || inject.late_count || inject.late_control_count || inject.lose_control;
     for (int i = 0; i < dev_count; i++) left |= devs[i].bad_control || devs[i].bad_report;
     const char *missing = running->happened ? running->happened() : 0;
