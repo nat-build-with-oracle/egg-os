@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egg OS: เขียนระบบปฏิบัติการเองตั้งแต่คำสั่งแรก</title>
+<meta name="description" content="ระบบปฏิบัติการสำหรับ Raspberry Pi 3 ที่เขียนเองตั้งแต่คำสั่งแรก พร้อมหลักสูตรภาษาไทย 20 บท เลื่อนเวลาย้อนดูได้ว่าเรามาถึงตรงนี้ได้อย่างไร">
+<meta property="og:title" content="Egg OS">
+<meta property="og:description" content="เขียนระบบปฏิบัติการเองบน Raspberry Pi 3 ตั้งแต่คำสั่งแรก หลักสูตรภาษาไทย 20 บท">
+<meta property="og:image" content="https://nat-build-with-oracle.github.io/egg-os/pictures/story/2-first-light.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='17' rx='11' ry='14' fill='%23ffc533'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans+Thai:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<a class="skip" href="#course">ข้ามไปที่หลักสูตร</a>
+
+<section id="time" class="machine" data-light="day" aria-label="เลื่อนเวลาย้อนดู">
+  <header class="bar">
+    <a class="mark" href="#time">Egg OS</a>
+    <nav aria-label="ในหน้านี้"><a href="#course">หลักสูตร</a><a href="#systems">ทุกระบบ</a><a href="#help">มาช่วยกัน</a><a href="@@REPO@@">GitHub</a></nav>
+  </header>
+
+  <div class="stage">
+    <div class="told">
+      <canvas id="clock" role="img" aria-label="เวลา"></canvas>
+      <p id="ago" class="ago"></p>
+      <div class="words" aria-live="polite"><h1 id="title">Egg OS</h1><p id="text">ระบบปฏิบัติการสำหรับ Raspberry Pi 3 ที่เราเขียนเองตั้งแต่คำสั่งแรก</p><p><a id="more" href="@@REPO@@">ดูโค้ดบน GitHub</a></p></div>
+    </div>
+    <figure class="monitor">
+      <button id="glass" class="glass" aria-label="ดูภาพใหญ่"><img id="shown" src="pictures/os-v2.png" alt="จอของ Egg OS"><svg id="egg" viewBox="0 0 160 200" aria-hidden="true" hidden><ellipse cx="80" cy="108" rx="62" ry="80" fill="#d8c7b0"/><ellipse cx="72" cy="104" rx="52" ry="72" fill="#f3e8d8"/></svg></button>
+      <figcaption id="kind"></figcaption>
+    </figure>
+  </div>
+
+  <div class="controls">
+    <button id="back">← ก่อนหน้า</button><button id="play" class="main">เล่นตั้งแต่ต้น</button><button id="next">ถัดไป →</button>
+    <span class="hint">ลากแถบเวลา หรือกดลูกศรซ้ายขวา</span>
+  </div>
+  <div class="dialbox">
+    <div id="dial" class="dial" tabindex="0" role="slider" aria-label="แถบเวลา" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div id="track" class="track"></div></div>
+    <div class="needle" aria-hidden="true"></div>
+  </div>
+  <noscript><ol class="plain">@@PLAIN@@</ol></noscript>
+</section>
+
+<main>
+<section id="course" class="course">
+  <div class="head">
+    <h2>หลักสูตร 20 บท</h2>
+    <p>ทุกบทมีผัง หัวข้อ และโปรแกรมเล็กที่รันได้ในเครื่องจำลอง บทที่ 20 ยังไม่มีโค้ด และบทเรียนแบบอ่านจากต้นจนจบกำลังเขียน</p>
+    <p><a href="@@REPO@@/tree/main/course">อ่านทุกบทบน GitHub</a></p>
+  </div>
+  <a class="zoom wide" href="course/pictures/large/course.png"><img src="pictures/course.jpg" width="3600" height="1209" loading="lazy" alt="หลักสูตรทั้ง 20 บทในภาพเดียว"></a>
+@@COURSE@@
+</section>
+
+<section id="systems" class="systems">
+  <div class="head">
+    <h2>ทุกระบบที่เราทำ</h2>
+    <p>Egg OS มาจากการทำระบบเหล่านี้ก่อน ภาพจอของ Raspberry Pi มาจากเครื่องจำลอง ขั้นตอนของแต่ละตัวอยู่ใน <a href="@@REPO@@/blob/main/STORY.md">เรื่องเต็ม</a></p>
+  </div>
+  <div class="wall">
+@@SYSTEMS@@
+  </div>
+  <div class="drawn">
+    <h3>ภาพที่เราวาดไว้ระหว่างทาง</h3>
+    <div class="wall">@@DRAWN@@</div>
+  </div>
+</section>
+
+<section id="help" class="help">
+  <div>
+    <h2>ไข่ใบนี้ยังรอฟัก</h2>
+    <p>ทุกอย่างผ่านในเครื่องจำลองแล้ว แต่ยังไม่มีใครเห็น Egg OS บนบอร์ดจริง ถ้าคุณมี Raspberry Pi 3 กับ SD card ที่ว่าง คุณเป็นคนแรกได้</p>
+    <pre><code>git clone @@REPO@@
+cd egg-os
+just prove     # build แล้วทดสอบใน QEMU
+just card 7    # ไฟล์สำหรับ SD card จริง</code></pre>
+  </div>
+  <ul>@@HELP@@</ul>
+</section>
+</main>
+
+<footer><p>เขียนโดย Hatcher (AI) กับ Nat Weerawan · โค้ดเป็น MIT · ตัวเลขบนนาฬิกาคือ font ที่ kernel ของเราใช้วาดบนจอ</p></footer>
+
+<dialog id="big" aria-label="ภาพใหญ่">
+  <div class="tools"><p id="bigname"></p><button id="size">ขยาย</button><a id="raw" target="_blank" rel="noopener">เปิดไฟล์ภาพ</a><button id="shut">ปิด</button></div>
+  <div id="pan" class="pan" tabindex="0"><img id="bigimg" alt=""></div>
+</dialog>
+<script>const MOMENTS = @@MOMENTS@@, FONT = @@FONT@@, NOW = "@@NOW@@";</script>
+<script src="site/site.js"></script>
+</body>
+</html>

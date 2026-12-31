@@ -26,6 +26,7 @@
 just prove          # ทุกโปรแกรมต้องได้ ok
 just check --fix    # โค้ดในหลักสูตรต้องตรงกับไฟล์จริง คำสั่งนี้เขียนเลขบรรทัดให้
 python3 tools/pages.py    # สร้างหน้าใน course/ ใหม่จาก COURSE.md
+python3 tools/site.py     # สร้างหน้าเว็บ index.html ใหม่
 ```
 
 GitHub จะรันสามอย่างนี้ให้อีกครั้งโดยอัตโนมัติ
