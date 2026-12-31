@@ -1075,7 +1075,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:200](programs/pi.py#L200)
+- 11.1 [pi.py:349](programs/pi.py#L349)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
@@ -1113,7 +1113,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Overview**
 
-Bootloader คือโปรแกรมที่อ่าน kernel จากไฟล์ ตรวจความถูกต้อง แล้ว jump ไป
+Bootloader คือโปรแกรมที่วาง kernel ลง RAM ตรวจความถูกต้อง แล้ว jump ไป โปรแกรมของบทนี้พก kernel มาในตัว ส่วนการอ่านจาก SD card และตรวจ checksum อยู่ในโปรแกรมของบทที่ 13
 
 - [ ] 12.1 Relocation: ย้าย bootloader ออกจาก 0x80000
 - [ ] 12.2 Load: อ่าน kernel จาก FAT32 ของ Loop 2
@@ -1834,7 +1834,8 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 - 19.2 [19-usb.c:55](programs/19-usb.c#L55)
 
   ```
-  control(0x80, 6, 0x100, d, 8); packet = d[7];
+  control(0x80, 6, 0x100, d, 8);
+  if (d[7] == 16 || d[7] == 32 || d[7] == 64) packet = d[7];
   control(0x00, 5, 1, 0, 0); address = 1; rest(10000);
   …
   control(0x80, 6, 0x200, d, d[2] | d[3] << 8);
@@ -1844,7 +1845,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   ค่าที่สองคือ request: 6 คือ GET_DESCRIPTOR `0x100` ถามอุปกรณ์ `0x200` ถาม configuration, 5 คือ SET_ADDRESS, 9 คือ SET_CONFIGURATION หลังจากนี้อุปกรณ์จึงเริ่มทำงาน
 
-- 19.3 [19-usb.c:70](programs/19-usb.c#L70)
+- 19.3 [19-usb.c:71](programs/19-usb.c#L71)
 
   ```
   if (!transfer(1, 1, pid, now, 8)) continue;

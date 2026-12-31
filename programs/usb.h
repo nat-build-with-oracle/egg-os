@@ -18,7 +18,7 @@ enum { DEVICES = 8 };
 struct device {
     u8 used, fresh, kind, speed, parent, port;      // parent: the number of the hub, 0 = the port of the board. fresh: just plugged in
     u8 tt_hub, tt_port;                             // the high speed hub that speaks slowly for us, 0 = none
-    u8 packet, ep, size, toggle, ports;             // packet: of endpoint 0. ep, size: the interrupt endpoint
+    u16 size; u8 packet, ep, toggle, ports;             // packet: of endpoint 0. ep, size: the interrupt endpoint
     u32 every, next;                                // microseconds between two questions, and when the next one is due
 };
 static struct device devices[DEVICES];              // the address of devices[i] is i + 1
@@ -172,6 +172,7 @@ static int attach(u32 parent, u32 port, u32 speed) {        // a new device answ
     }
     int ok = control(d, 0, 0x80, 6, 0x100, 0, b, 8) == 8;   // GET_DESCRIPTOR: how long may a packet be?
     if (ok) d->packet = b[7];
+    if (d->packet != 8 && d->packet != 16 && d->packet != 32 && d->packet != 64) ok = 0;     // nothing else is allowed. With 0 control() would never end
     ok = ok && control(d, 0, 0x00, 5, address_of(d), 0, 0, 0) == 0;         // SET_ADDRESS
     rest(10000);
     ok = ok && request(d, 0x80, 6, 0x100, 0, b, 18) == 18;
@@ -182,17 +183,18 @@ static int attach(u32 parent, u32 port, u32 speed) {        // a new device answ
     ok = ok && request(d, 0x80, 6, 0x200, 0, b, total) == (int)total;
     if (!ok) { tells("port "); path(parent, port); tells(" does not answer\n"); return 0; }
     u32 kind = OTHER, interface = 0, interval = 0;
-    for (u32 i = 0; i + 1 < total && b[i]; i += b[i]) {
-        if (b[i + 1] == 4) {                        // an interface. A keyboard may have several: take its boot keyboard
+    for (u32 i = 0; i + 1 < total && b[i] >= 2 && i + b[i] <= total; i += b[i]) {     // a descriptor may not be longer than what came
+        if (b[i + 1] == 4 && b[i] >= 9) {                        // an interface. A keyboard may have several: take its boot keyboard
             if (d->ep) break;
             kind = b[i + 5] == 9 ? HUB : b[i + 5] == 3 && b[i + 6] == 1 && b[i + 7] == 1 ? KEYBOARD : OTHER;
             interface = b[i + 2];
         }
-        if (b[i + 1] == 5 && kind != OTHER && !d->ep && b[i + 2] & 0x80 && (b[i + 3] & 3) == 3) {      // an interrupt endpoint, in
+        if (b[i + 1] == 5 && b[i] >= 7 && kind != OTHER && !d->ep && b[i + 2] & 0x80 && (b[i + 3] & 3) == 3) {      // an interrupt endpoint, in
             d->ep = b[i + 2] & 15; d->size = (b[i + 4] | b[i + 5] << 8) & 0x7FF; interval = b[i + 6]; d->kind = kind;
             if (kind == KEYBOARD) break;
         }
     }
+    if (d->ep && (!d->size || d->size > sizeof dma)) d->ep = 0, d->kind = OTHER;     // more than our buffer holds: not used
     if (request(d, 0x00, 9, b[5], 0, 0, 0) < 0) { tells("port "); path(parent, port); tells(" does not answer\n"); return 0; }     // SET_CONFIGURATION
     if (d->kind == KEYBOARD) {
         request(d, 0x21, 11, 0, interface, 0, 0);   // SET_PROTOCOL: reports of 8 byte

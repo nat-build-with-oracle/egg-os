@@ -91,7 +91,7 @@ keyboard ไม่ได้ส่งตัวอักษร แต่ส่ง�
 
 ### ยังไม่ครบ
 
-driver นี้ผ่านกับ keyboard จำลองที่เสียบตรงกับบอร์ด keyboard จริงจำนวนมากใช้ความเร็วต่ำ และหลายคนเสียบผ่าน hub ทั้งสองอย่าง[ยังรอคนเขียน](https://github.com/nat-build-with-oracle/egg-os/issues/6) และบน Raspberry Pi 3 B กับ 3 B+ ช่อง USB ทุกช่องอยู่หลัง hub ที่อยู่บนบอร์ด driver นี้จึงใช้กับสองรุ่นนั้นไม่ได้
+driver นี้ผ่านกับ keyboard จำลองที่เสียบตรงกับบอร์ด keyboard จริงจำนวนมากใช้ความเร็วต่ำ และหลายคนเสียบผ่าน hub `19-keyboard.c` กับ `usb.h` ผ่าน hub จำลองได้แล้ว ส่วนความเร็วต่ำเขียนไว้แต่[ยังรอคนลองกับของจริง](https://github.com/nat-build-with-oracle/egg-os/issues/6) และบน Raspberry Pi 3 B กับ 3 B+ ช่อง USB ทุกช่องอยู่หลัง hub ที่อยู่บนบอร์ด driver นี้จึงใช้กับสองรุ่นนั้นไม่ได้
 
 ### คำถาม
 
@@ -124,7 +124,8 @@ REG(PORT) = 1 << 12; rest(20000);
 [programs/19-usb.c:55](../programs/19-usb.c#L55)
 
 ```c
-control(0x80, 6, 0x100, d, 8); packet = d[7];
+control(0x80, 6, 0x100, d, 8);
+if (d[7] == 16 || d[7] == 32 || d[7] == 64) packet = d[7];
 control(0x00, 5, 1, 0, 0); address = 1; rest(10000);
 …
 control(0x80, 6, 0x200, d, d[2] | d[3] << 8);
@@ -136,7 +137,7 @@ control(0x00, 9, d[5], 0, 0);
 
 ### 19.3 HID
 
-[programs/19-usb.c:70](../programs/19-usb.c#L70)
+[programs/19-usb.c:71](../programs/19-usb.c#L71)
 
 ```c
 if (!transfer(1, 1, pid, now, 8)) continue;

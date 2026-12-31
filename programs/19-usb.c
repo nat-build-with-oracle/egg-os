@@ -52,7 +52,8 @@ static char letter(u8 code) { return code >= 4 && code < 30 ? 'a' + code - 4 : c
 void main(void) {
     static u8 d[256] BUFFER; u32 pid = DATA0, keyboard = 0;
     uart_on(); port_on();
-    control(0x80, 6, 0x100, d, 8); packet = d[7];   // GET_DESCRIPTOR: how long may a packet be?
+    control(0x80, 6, 0x100, d, 8);                  // GET_DESCRIPTOR: how long may a packet be?
+    if (d[7] == 16 || d[7] == 32 || d[7] == 64) packet = d[7];              // nothing else but 8 is allowed: never trust a length from outside
     control(0x00, 5, 1, 0, 0); address = 1; rest(10000);                    // SET_ADDRESS
     control(0x80, 6, 0x100, d, 18);
     say("device "); hex(d[9] << 8 | d[8], 4); say(":"); hex(d[11] << 8 | d[10], 4);

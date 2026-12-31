@@ -261,7 +261,7 @@ Raspberry Pi ที่เปิดเบราว์เซอร์ให้ AI 
 
 ![จอของ Egg OS](pictures/os-v2.png)
 
-ตัวสุดท้าย เริ่มจากคำสั่งแรก ไม่มี Linux ไม่มี library
+ตัวสุดท้าย เริ่มจากคำสั่งแรก ไม่มี Linux ไม่มี library โปรแกรมที่ 21 คือ OS v4 ที่รวม shell, ไฟล์, scheduler, memory และ system call ไว้ในตัวเดียว
 
 1. `git clone https://github.com/nat-build-with-oracle/egg-os && cd egg-os`
 2. `just prove` build ทุกโปรแกรมแล้วทดสอบใน QEMU

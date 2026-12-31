@@ -69,7 +69,7 @@ static int find_ecm(const u8 *d, u32 total, u32 *interface, u32 *setting, u32 *n
             if (p[2] & 0x80) in = p[2] & 15; else out = p[2] & 15;
         }
     }
-    if (!ecm || !in || !out || size < 8 || size > 512) return 0;
+    if (!ecm || !in || !out || size < 8 || size > 512 || size & (size - 1)) return 0;     // only 8, 16, 32, 64 and 512 are allowed; with 500 the controller would write past the buffer
     bulk_in = in; bulk_out = out; packet = size; return 1;
 }
 static const char *net_on(void) {                   // 0: the adapter is ready, and mac says who it is

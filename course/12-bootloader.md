@@ -12,7 +12,7 @@ Loop 3 Bootloader · [← 11 Boot sequence](11-boot-sequence.md) · [สาร�
 
 ## Overview
 
-Bootloader คือโปรแกรมที่อ่าน kernel จากไฟล์ ตรวจความถูกต้อง แล้ว jump ไป
+Bootloader คือโปรแกรมที่วาง kernel ลง RAM ตรวจความถูกต้อง แล้ว jump ไป โปรแกรมของบทนี้พก kernel มาในตัว ส่วนการอ่านจาก SD card และตรวจ checksum อยู่ในโปรแกรมของบทที่ 13
 
 - **12.1 Relocation**: ย้าย bootloader ออกจาก 0x80000
 - **12.2 Load**: อ่าน kernel จาก FAT32 ของ Loop 2

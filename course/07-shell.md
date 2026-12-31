@@ -101,7 +101,7 @@ for (;;) { print("> "); read_line(line, sizeof line); run(line); }
 
 ### ไปบอร์ดจริง
 
-`just card 7` สร้าง folder ที่มี firmware, `config.txt` และ `kernel8.img` copy ลง SD card ที่ format เป็น FAT32 ต่อจอ HDMI และสาย USB-UART แบบ 3.3 V ที่ GPIO 14, 15 และ GND (สายดิน) **ยังไม่มีใครลองบนบอร์ดจริง** ถ้าคุณลอง [บอกเราด้วยว่าเห็นอะไร](https://github.com/nat-build-with-oracle/egg-os/issues/1) ใช้การ์ดที่ไม่มีข้อมูลสำคัญ
+`just card 7` สร้าง folder ที่มี firmware, `config.txt` และ `kernel8.img` copy ลง SD card ที่ format เป็น FAT32 ต่อจอ HDMI และสาย USB-UART แบบ 3.3 V ที่ GPIO 14, 15 และ GND (สายดิน) **โปรแกรมนี้ยังไม่ได้ลองบนบอร์ดจริง** ถ้าคุณลอง [บอกเราด้วยว่าเห็นอะไร](https://github.com/nat-build-with-oracle/egg-os/issues/1) ใช้การ์ดที่ไม่มีข้อมูลสำคัญ
 
 ### คำถาม
 
@@ -162,7 +162,7 @@ kernel=kernel8.img
 kernel_address=0x80000
 ```
 
-QEMU ไม่ใช้ไฟล์นี้ บนบอร์ดจริง firmware อ่านจาก SD card ก่อนโหลด kernel คำสั่ง just card 7 เตรียมไฟล์ทั้งหมดของการ์ดให้ ยังไม่มีใครลองบนบอร์ดจริง
+QEMU ไม่ใช้ไฟล์นี้ บนบอร์ดจริง firmware อ่านจาก SD card ก่อนโหลด kernel คำสั่ง just card 7 เตรียมไฟล์ทั้งหมดของการ์ดให้ การ์ดชุดนี้ยังไม่ได้ลองบนบอร์ดจริง
 
 ## รันดู
 
