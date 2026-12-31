@@ -16,6 +16,7 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 
 | program | size | what came back **in the emulator**, 31 Dec 2026 |
 |---|---|---|
+| `00-check.c` | 52 KB | **the first one for a real board**: one screen that says what the board is and what of it answers, line by line with OK or NOT and the reason. It only reads the card. With no card, a broken partition table, a silent firmware, silent or missing controllers, no timer interrupt or a low voltage, those lines say NOT and the others go on. [The picture](../pictures/00-check.png) |
 | `01-kernel.S` | 4 byte | one instruction runs at 0x80000, at EL2 |
 | `02-gpio.S` | 68 byte | GPIO 29 is an output; the program sees its level become 1 in GPLEV0, and goes on |
 | `03-uart.S` | 176 byte | `Hello` on the serial line |

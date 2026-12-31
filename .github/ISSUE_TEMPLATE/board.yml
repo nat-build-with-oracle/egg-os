@@ -1,0 +1,60 @@
+name: ลองบนบอร์ดจริง
+description: บอกว่า Raspberry Pi 3 ของคุณแสดงอะไร ไม่ขึ้นอะไรเลยก็มีประโยชน์
+title: "บอร์ดจริง: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ถ้ายังไม่เคยลอง เริ่มที่โปรแกรม `00-check` (`just card 0`) โปรแกรมนี้แค่อ่าน ไม่เขียนลงการ์ด และแสดงทุกอย่างที่เราอยากรู้ในหน้าจอเดียว ถ่ายรูปจอรูปเดียวก็พอ
+        วิธีทำการ์ด: [REAL-BOARD.md](https://github.com/nat-build-with-oracle/egg-os/blob/main/programs/REAL-BOARD.md) *(English is fine, too.)*
+  - type: dropdown
+    id: board
+    attributes:
+      label: รุ่นของบอร์ด
+      description: ชื่อรุ่นพิมพ์อยู่บนบอร์ด
+      options:
+        - Raspberry Pi 3 A+
+        - Raspberry Pi 3 B
+        - Raspberry Pi 3 B+
+        - รุ่นอื่น (บอกในช่อง "เห็นอะไร")
+        - ไม่แน่ใจ
+    validations:
+      required: true
+  - type: input
+    id: program
+    attributes:
+      label: โปรแกรม
+      description: หมายเลขหรือชื่อไฟล์
+      placeholder: 00-check
+    validations:
+      required: true
+  - type: dropdown
+    id: start
+    attributes:
+      label: เริ่มโปรแกรมอย่างไร
+      options:
+        - SD card ที่ทำจาก just card
+        - ผ่านสาย LAN ด้วย net-boot-pi
+        - วิธีอื่น (บอกในช่อง "เห็นอะไร")
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: เห็นอะไร
+      description: บนจอ, ที่ไฟ ACT และข้อความจาก serial ถ้ามีสาย บอกสิ่งที่เห็นจริง แม้ไม่ตรงกับที่เอกสารเขียน
+      placeholder: |
+        จอ: มีรายงานครบ บรรทัด card เขียนว่า NOT
+        ACT: กะพริบ 4 ครั้งตอนเปิดเครื่อง
+    validations:
+      required: true
+  - type: textarea
+    id: photo
+    attributes:
+      label: รูปถ่ายจอ
+      description: ลากรูปมาวางในช่องนี้ ตรวจก่อนว่าในรูปไม่มีข้อมูลส่วนตัว ถ้าไม่ได้ถ่ายไว้ ปล่อยว่างได้
+  - type: textarea
+    id: around
+    attributes:
+      label: อุปกรณ์ที่ต่ออยู่
+      description: ที่จ่ายไฟกี่แอมป์, ยี่ห้อและขนาดของ SD card, จอ และสิ่งที่เสียบที่ช่อง USB
