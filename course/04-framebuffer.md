@@ -59,12 +59,14 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
 ### ส่ง request ทาง mailbox
 
+mailbox คือ register ชุดหนึ่งที่ CPU กับ firmware ใช้ส่งข้อความหากัน
+
 `ask` ใน `screen.h` เป็น array ที่มีคำขอหลายข้อต่อกัน แต่ละข้อเรียกว่า tag มีหมายเลข ขนาด และช่องว่างสำหรับคำตอบ เราขอขนาดจอ 640 x 480, 32 bit ต่อ pixel, ลำดับสี, ที่อยู่ของ framebuffer และ pitch
 
 เขียน address ของ array ลง mailbox แล้วรอ firmware เขียนคำตอบลงใน array เดิม
 
 - address ต้องหารด้วย 16 ลงตัว เพราะ 4 bit ล่างใช้บอก channel (8) `BUFFER` ใน `pi.h` สั่ง compiler ให้จัดให้
-- `volatile` บอก compiler ว่าค่าใน array เปลี่ยนได้โดยที่โค้ดเราไม่ได้เขียน จึงต้องอ่านจาก memory จริงทุกครั้ง
+- `volatile` บอก compiler (โปรแกรมที่แปลง C เป็นคำสั่งของ CPU) ว่าค่าใน array เปลี่ยนได้โดยที่โค้ดเราไม่ได้เขียน จึงต้องอ่านจาก memory จริงทุกครั้ง
 - address ที่ได้กลับมาเป็น bus address ตามมุมมองของ GPU ต้องตัด 2 bit บนออกด้วย `& 0x3FFFFFFF`
 
 ### จาก x, y เป็น address

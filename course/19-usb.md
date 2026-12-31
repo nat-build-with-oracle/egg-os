@@ -55,17 +55,17 @@ UART ส่ง byte ออกสายได้ใน 1 คำสั่ง USB �
 
 ### Host controller
 
-DWC2 เป็นวงจรที่ส่ง packet ให้ เราเตรียม channel: ส่งไปที่อุปกรณ์ไหน endpoint ไหน ยาวเท่าไร ข้อมูลอยู่ที่ใดใน RAM แล้วเปิด bit 31 controller อ่านและเขียน RAM เองโดยไม่ผ่าน CPU เรียกว่า DMA มันใช้ bus address แบบเดียวกับ GPU ในบทที่ 4 จึงต้อง `| 0xC0000000`
+DWC2 เป็นวงจรที่ส่ง packet (ข้อมูลหนึ่งชุดบนสาย) ให้ เราเตรียม channel: ส่งไปที่อุปกรณ์ไหน endpoint (ช่องรับส่งหมายเลขหนึ่งภายในอุปกรณ์) ไหน ยาวเท่าไร ข้อมูลอยู่ที่ใดใน RAM แล้วเปิด bit 31 controller อ่านและเขียน RAM เองโดยไม่ผ่าน CPU เรียกว่า DMA มันใช้ bus address แบบเดียวกับ GPU ในบทที่ 4 จึงต้อง `| 0xC0000000`
 
 `transfer` รอจน channel หยุด แล้วดูว่าสำเร็จหรือไม่
 
 ### Enumeration
 
 1. จ่ายไฟให้ port รอจนมีอะไรเสียบ แล้ว reset port อุปกรณ์จะอยู่ที่ address 0
-2. อ่าน 8 byte แรกของ device descriptor เพื่อรู้ว่า packet ยาวได้เท่าไร ก่อนรู้ค่านี้ใช้ 8 ซึ่งทุกอุปกรณ์รับได้
+2. อ่าน 8 byte แรกของ device descriptor (ตารางที่อุปกรณ์ใช้บอกว่าตัวเองคืออะไร) เพื่อรู้ว่า packet ยาวได้เท่าไร ก่อนรู้ค่านี้ใช้ 8 ซึ่งทุกอุปกรณ์รับได้
 3. ตั้ง address เป็น 1
 4. อ่าน descriptor เต็ม ได้หมายเลขผู้ผลิตและรุ่น
-5. อ่าน configuration เดินดูทีละส่วน หา class 3 (HID) protocol 1 (keyboard)
+5. อ่าน configuration เดินดูทีละส่วน หา class 3 (HID คืออุปกรณ์ที่คนใช้สั่งเครื่อง) protocol 1 (keyboard)
 6. สั่งใช้ configuration นั้น และขอ report แบบง่าย 8 byte
 
 คำขอแต่ละข้อผ่าน `control` มีสามช่วง: SETUP บอกว่าขออะไร DATA คือคำตอบ STATUS ยืนยันว่าได้รับ
@@ -91,7 +91,7 @@ keyboard ไม่ได้ส่งตัวอักษร แต่ส่ง�
 
 ### ยังไม่ครบ
 
-driver นี้ผ่านกับ keyboard จำลองที่เสียบตรงกับบอร์ด keyboard จริงจำนวนมากใช้ความเร็วต่ำ และหลายคนเสียบผ่าน hub ทั้งสองอย่าง[ยังรอคนเขียน](https://github.com/nat-build-with-oracle/egg-os/issues/6)
+driver นี้ผ่านกับ keyboard จำลองที่เสียบตรงกับบอร์ด keyboard จริงจำนวนมากใช้ความเร็วต่ำ และหลายคนเสียบผ่าน hub `19-keyboard.c` กับ `usb.h` ผ่าน hub จำลองได้แล้ว ส่วนความเร็วต่ำเขียนไว้แต่[ยังรอคนลองกับของจริง](https://github.com/nat-build-with-oracle/egg-os/issues/6) และบน Raspberry Pi 3 B กับ 3 B+ ช่อง USB ทุกช่องอยู่หลัง hub ที่อยู่บนบอร์ด driver นี้จึงใช้กับสองรุ่นนั้นไม่ได้
 
 ### คำถาม
 
@@ -105,13 +105,14 @@ byte 0 bit 1 คือ Shift ซ้าย bit 5 คือ Shift ขวา ถ้
 
 ### 19.1 Host controller
 
-[programs/19-usb.c:27](../programs/19-usb.c#L27)
+[programs/19-usb.c:37](../programs/19-usb.c#L37)
 
 ```c
 REG(CONFIG) |= 1 << 29; rest(50000);
 REG(AHB) = 1 << 5;
 …
 while (!(REG(PORT) & 1)) {}
+rest(100000);
 REG(PORT) = 1 << 12 | 1 << 8; rest(50000);
 REG(PORT) = 1 << 12; rest(20000);
 ```
@@ -120,10 +121,11 @@ REG(PORT) = 1 << 12; rest(20000);
 
 ### 19.2 Enumeration
 
-[programs/19-usb.c:40](../programs/19-usb.c#L40)
+[programs/19-usb.c:55](../programs/19-usb.c#L55)
 
 ```c
-control(0x80, 6, 0x100, d, 8); packet = d[7];
+control(0x80, 6, 0x100, d, 8);
+if (d[7] == 16 || d[7] == 32 || d[7] == 64) packet = d[7];
 control(0x00, 5, 1, 0, 0); address = 1; rest(10000);
 …
 control(0x80, 6, 0x200, d, d[2] | d[3] << 8);
@@ -135,7 +137,7 @@ control(0x00, 9, d[5], 0, 0);
 
 ### 19.3 HID
 
-[programs/19-usb.c:55](../programs/19-usb.c#L55)
+[programs/19-usb.c:71](../programs/19-usb.c#L71)
 
 ```c
 if (!transfer(1, 1, pid, now, 8)) continue;

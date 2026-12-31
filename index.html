@@ -54,7 +54,7 @@
     <p>Egg OS มาจากการทำระบบเหล่านี้ก่อน ภาพจอของ Raspberry Pi มาจากเครื่องจำลอง ขั้นตอนของแต่ละตัวอยู่ใน <a href="https://github.com/nat-build-with-oracle/egg-os/blob/main/STORY.md">เรื่องเต็ม</a></p>
   </div>
   <div class="wall">
-<div class='whole'><a class="zoom" href="pictures/os-v2.png"><img src="pictures/os-v2.png" width="1000" height="300" loading="lazy" alt="Egg OS"></a><h4><a href="p/egg-os.html">Egg OS</a></h4><p>เริ่มจากคำสั่งแรก ไม่มี Linux ไม่มี library</p><p class="src"><a href="p/egg-os.html">ดูขั้นตอน</a> · <a href="https://github.com/nat-build-with-oracle/egg-os">Source code</a></p></div>
+<div class='whole'><a class="zoom" href="pictures/egg-v4.png"><img src="pictures/egg-v4.png" width="1280" height="720" loading="lazy" alt="Egg OS"></a><h4><a href="p/egg-os.html">Egg OS</a></h4><p>เริ่มจากคำสั่งแรก ไม่มี Linux ไม่มี library</p><p class="src"><a href="p/egg-os.html">ดูขั้นตอน</a> · <a href="https://github.com/nat-build-with-oracle/egg-os">Source code</a></p></div>
 <div><a class="zoom" href="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/power-on.gif"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/power-on.gif" loading="lazy" alt="rpi-vnc-boot"></a><h4><a href="p/rpi-vnc-boot.html">rpi-vnc-boot</a></h4><p>จอ VNC บน Raspberry Pi OS</p><p class="src"><a href="p/rpi-vnc-boot.html">ดูขั้นตอน</a> · <a href="https://github.com/Soul-Brews-Studio/rpi-vnc-boot">Source code</a></p></div>
 <div><a class="zoom" href="https://raw.githubusercontent.com/Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif" loading="lazy" alt="rpi-vnc-openwrt"></a><h4><a href="p/rpi-vnc-openwrt.html">rpi-vnc-openwrt</a></h4><p>จอ VNC บน OpenWrt ขนาด 13 MB</p><p class="src"><a href="p/rpi-vnc-openwrt.html">ดูขั้นตอน</a> · <a href="https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt">Source code</a></p></div>
 <div><a class="zoom" href="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif" loading="lazy" alt="rpi-vnc-baremetal"></a><h4><a href="p/rpi-vnc-baremetal.html">rpi-vnc-baremetal</a></h4><p>จอ VNC แบบไม่มี Linux</p><p class="src"><a href="p/rpi-vnc-baremetal.html">ดูขั้นตอน</a> · <a href="https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal">Source code</a></p></div>
@@ -81,7 +81,7 @@
 <section id="course" class="course">
   <div class="head">
     <h2>หลักสูตร 20 บท</h2>
-    <p>บทที่ 1 ถึง 19 มีบทเรียนให้อ่านจากต้นจนจบ โปรแกรมเล็กที่รันได้ในเครื่องจำลอง และจุดให้ลองแก้พร้อมผลที่รันมาแล้วจริง บทที่ 20 ยังไม่ได้เขียน</p>
+    <p>ทั้ง 20 บทมีบทเรียนให้อ่านจากต้นจนจบ โปรแกรมเล็กที่รันได้ในเครื่องจำลอง และจุดให้ลองแก้พร้อมผลที่รันมาแล้วจริง</p>
     <p><a href="https://github.com/nat-build-with-oracle/egg-os/tree/main/course">อ่านทุกบทบน GitHub</a></p>
   </div>
   <a class="zoom wide" href="course/pictures/large/course.png"><img src="pictures/course.jpg" width="3600" height="1209" loading="lazy" alt="หลักสูตรทั้ง 20 บทในภาพเดียว"></a>
@@ -127,7 +127,7 @@ cd egg-os
 just prove     # build แล้วทดสอบใน QEMU
 just card 7    # ไฟล์สำหรับ SD card จริง</code></pre>
   </div>
-  <ul><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/1">ลองบน Raspberry Pi 3 ตัวจริง</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/2">อ่านหลักสูตรแล้วบอกจุดที่ไม่เข้าใจ</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/3">ตรวจและปรับบทเรียน</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/4">รวมทุกส่วนเป็น OS ตัวเดียว</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/5">Network: USB LAN adapter, DHCP, TCP</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/6">USB keyboard ของจริง</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/7">FAT32: ชื่อไฟล์ยาว, directory ย่อย</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/8">ภาษาไทยบนจอ</a></li></ul>
+  <ul><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/1">ลองบน Raspberry Pi 3 ตัวจริง</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/2">อ่านหลักสูตรแล้วบอกจุดที่ไม่เข้าใจ</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/3">ตรวจและปรับบทเรียน</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/5">Network: driver ของ adapter จริง</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/6">ลอง USB keyboard และ hub ของจริง</a></li><li><a href="https://github.com/nat-build-with-oracle/egg-os/issues/4">ต่อเติม OS v4</a></li></ul>
 </section>
 </main>
 

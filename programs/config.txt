@@ -6,3 +6,6 @@ kernel_address=0x80000
 # a picture even if the monitor is switched on after the board
 hdmi_force_hotplug=1
 disable_overscan=1
+
+# the clock of the serial line, from which the programs count their 115200 baud
+init_uart_clock=48000000

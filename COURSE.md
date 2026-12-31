@@ -576,7 +576,7 @@ USB keyboard อยู่ในบทที่ 19 เพราะต้องม
 
 **Code**
 
-- 6.1 [uart.inc:18](programs/uart.inc#L18)
+- 6.1 [uart.inc:30](programs/uart.inc#L30)
 
   ```
   mov  w1, #0x70
@@ -785,7 +785,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
 **Code**
 
-- 8.1 [sd.h:27](programs/sd.h#L27)
+- 8.1 [sd.h:34](programs/sd.h#L34)
 
   ```
   command(0x00000000, 0);
@@ -801,7 +801,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
   byte บนสุดคือหมายเลข command: `0x08020000` คือ CMD8 `0x29020000` คือ ACMD41 วนจน bit 31 ของคำตอบเป็น 1 คือ card พร้อม แล้ว CMD3 ให้ RCA และ CMD7 เลือก card
 
-- 8.2 [sd.h:43](programs/sd.h#L43)
+- 8.2 [sd.h:50](programs/sd.h#L50)
 
   ```
   BLOCKS = 1 << 16 | 512;
@@ -812,7 +812,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
   `0x11220010` คือ CMD17 argument คือ block ที่ต้องการ รอจน controller แจ้งว่าข้อมูลมาแล้ว (`0x20`) แล้วอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte
 
-- 8.3 [sd.h:52](programs/sd.h#L52)
+- 8.3 [sd.h:59](programs/sd.h#L59)
 
   ```
   command(0x18220000, block * unit);
@@ -1075,7 +1075,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:199](programs/pi.py#L199)
+- 11.1 [pi.py:354](programs/pi.py#L354)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
@@ -1113,7 +1113,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Overview**
 
-Bootloader คือโปรแกรมที่อ่าน kernel จากไฟล์ ตรวจความถูกต้อง แล้ว jump ไป
+Bootloader คือโปรแกรมที่วาง kernel ลง RAM ตรวจความถูกต้อง แล้ว jump ไป โปรแกรมของบทนี้พก kernel มาในตัว ส่วนการอ่านจาก SD card และตรวจ checksum อยู่ในโปรแกรมของบทที่ 13
 
 - [ ] 12.1 Relocation: ย้าย bootloader ออกจาก 0x80000
 - [ ] 12.2 Load: อ่าน kernel จาก FAT32 ของ Loop 2
@@ -1354,7 +1354,7 @@ Interrupt ให้ hardware แจ้ง CPU เอง kernel จึงไม�
 
 **Code**
 
-- 14.1 [pi.h:27](programs/pi.h#L27)
+- 14.1 [pi.h:30](programs/pi.h#L30)
 
   ```
   "msr hcr_el2, %0\n"
@@ -1817,23 +1817,25 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Code**
 
-- 19.1 [19-usb.c:27](programs/19-usb.c#L27)
+- 19.1 [19-usb.c:37](programs/19-usb.c#L37)
 
   ```
   REG(CONFIG) |= 1 << 29; rest(50000);
   REG(AHB) = 1 << 5;
   …
   while (!(REG(PORT) & 1)) {}
+  rest(100000);
   REG(PORT) = 1 << 12 | 1 << 8; rest(50000);
   REG(PORT) = 1 << 12; rest(20000);
   ```
 
   `1 << 29` ให้ DWC2 เป็นฝั่ง host `1 << 5` ให้อ่านเขียน RAM เอง (DMA) รอ bit 0 ของ PORT คือมีอุปกรณ์เสียบ แล้วสั่ง port reset ด้วย `1 << 8` นาน 50 ms อุปกรณ์จะตอบที่ address 0
 
-- 19.2 [19-usb.c:40](programs/19-usb.c#L40)
+- 19.2 [19-usb.c:55](programs/19-usb.c#L55)
 
   ```
-  control(0x80, 6, 0x100, d, 8); packet = d[7];
+  control(0x80, 6, 0x100, d, 8);
+  if (d[7] == 16 || d[7] == 32 || d[7] == 64) packet = d[7];
   control(0x00, 5, 1, 0, 0); address = 1; rest(10000);
   …
   control(0x80, 6, 0x200, d, d[2] | d[3] << 8);
@@ -1843,7 +1845,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   ค่าที่สองคือ request: 6 คือ GET_DESCRIPTOR `0x100` ถามอุปกรณ์ `0x200` ถาม configuration, 5 คือ SET_ADDRESS, 9 คือ SET_CONFIGURATION หลังจากนี้อุปกรณ์จึงเริ่มทำงาน
 
-- 19.3 [19-usb.c:55](programs/19-usb.c#L55)
+- 19.3 [19-usb.c:71](programs/19-usb.c#L71)
 
   ```
   if (!transfer(1, 1, pid, now, 8)) continue;
@@ -1864,40 +1866,75 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Overview**
 
-เพิ่ม LAN ให้ bootloader ของ Loop 3 โหลด kernel จากคอมพิวเตอร์ได้  
-บทนี้ยังไม่มีโค้ด ใครอยากเขียน ยินดีรับครับ
+ให้บอร์ดขอ kernel จากคอมพิวเตอร์ผ่านสาย LAN ด้วย HTTP โดยไม่ถอด SD card  
+ทำงานในเครื่องจำลองกับ adapter ชนิด CDC-ECM ยังไม่ได้ลองบนบอร์ดจริง
 
-- [ ] 20.1 USB LAN adapter: Raspberry Pi 3 A+ ไม่มีช่อง LAN
-- [ ] 20.2 Protocol: DHCP, TCP, HTTP
-- [ ] 20.3 Network boot: โหลด, ตรวจ checksum, jump
+- [ ] 20.1 USB LAN adapter: CDC-ECM, bulk transfer
+- [ ] 20.2 Protocol: ARP, IPv4, DHCP, TCP, HTTP
+- [ ] 20.3 Network boot: ตรวจความยาวและ CRC-32, jump
 
 **Technical**
 
 ```
-         bootloader                   จาก Loop 3
+           20-network                 ย้ายตัวเองไป 0x1000000
               │
               ▼
        USB LAN adapter            20.1 USB LAN adapter
-              │                       ใช้ USB จากบทที่ 19
+              │                       CDC-ECM, bulk IN และ OUT
               ▼
             DHCP                  20.2 Protocol
-              │                       ได้ IP address
+              │                       ได้ IP, router, boot file
               ▼
-             TCP                      เชื่อมต่อกับคอมพิวเตอร์
+             ARP                      IP นี้คือ MAC อะไร
               │
               ▼
-      GET /kernel8.img                HTTP
+             TCP                      นับทุก byte, ของหายส่งใหม่
               │
               ▼
-          checksum                20.3 Network boot
-              │                       ใช้ขั้นตอนของบทที่ 12
+       GET /kernel.img                HTTP
+              │
+              ▼
+       length, CRC-32             20.3 Network boot
+              │
         ┌─────┴─────┐
         ▼           ▼
-      same        wrong               wrong หรือไม่มี LAN:
-        │           │                 ใช้ kernel A ใน SD card
+      same        wrong
+        │           │
         ▼           ▼
-    new kernel   kernel A
+     0x80000      stop                ไม่เริ่มอะไรเลย
 ```
+
+**Code**
+
+- 20.1 [net-usb.h:62](programs/net-usb.h#L62)
+
+  ```
+  if (p[5] == 2 && p[6] == 6) ecm = 1;
+  …
+  if (p[2] & 0x80) in = p[2] & 15; else out = p[2] & 15;
+  ```
+
+  class 2 subclass 6 คือ ECM `p[2] & 0x80` คือ bit ที่บอกทิศของ endpoint ได้ bulk endpoint หนึ่งคู่: `in` รับ frame `out` ส่ง frame
+
+- 20.2 [net-tcp.h:44](programs/net-tcp.h#L44)
+
+  ```
+  u32 n = p.n - header, skip = wanted - number;
+  if (skip > n) {
+  ```
+
+  `number` คือเลขของ byte แรกใน segment `skip` คือส่วนที่เรามีแล้ว ถ้ามากกว่า `n` แปลว่าไม่ใช่อันถัดไป: มีของหายอยู่ข้างหน้า หรือเป็นของเก่า
+
+- 20.3 [20-network.c:138](programs/20-network.c#L138)
+
+  ```
+  u32 sum = crc32(body, size);
+  if (sum != four(body + size)) return "wrong sum";
+  …
+  copy((u8 *)KERNEL, body, size);
+  ```
+
+  4 byte ท้ายไฟล์คือ CRC-32 ของส่วนที่เหลือ เหมือนบทที่ 13 ตรงแล้วเท่านั้นจึง `copy` ไป 0x80000 แล้วจึง jump
 
 **To do**
 
