@@ -64,7 +64,7 @@ flowchart TD
 |---|---|---|---|
 | [1. rpi-vnc-boot](#1-rpi-vnc-boot) | Raspberry Pi OS | ยัง | เปิดแล้ว |
 | [2. rpi-vnc-openwrt](#2-rpi-vnc-openwrt) | OpenWrt | ยัง | เปิดแล้ว |
-| [3. rpi-vnc-baremetal](#3-rpi-vnc-baremetal) | Circle | รุ่นที่ต่อยอดในข้อ 8 รันแล้ว | เปิดแล้ว |
+| [3. rpi-vnc-baremetal](#3-rpi-vnc-baremetal) | Circle | ยัง แต่ cat-lab-wifi-stick ที่ต่อยอดจากตัวนี้รันแล้ว | เปิดแล้ว |
 | [4. flow-os-pi](#4-flow-os-pi) | Circle | แล้ว รุ่นก่อนหน้า | เปิดแล้ว |
 | [5. flow-os-wasm](#5-flow-os-wasm) | เบราว์เซอร์ | ไม่ต้องใช้บอร์ด | เปิดแล้ว |
 | [6. board-os-template](#6-board-os-template) | ทั้งสามแบบ | ยัง | เปิดแล้ว |
@@ -241,7 +241,7 @@ Raspberry Pi ที่เปิดเบราว์เซอร์ให้ AI 
 
 พูดกับ Raspberry Pi แล้ว AI agent ตอบ ไม่มี Linux ในบอร์ด คำตอบในภาพเป็นข้อความทดสอบ
 
-1. พูดใส่ไมโครโฟน บอร์ดถอดเสียงเอง
+1. พูดใส่ไมโครโฟน บอร์ดถอดเสียงเองได้เมื่อตั้ง `ears = own`
 2. ส่งข้อความไปให้ agent ในคอมพิวเตอร์อีกเครื่อง
 3. คำตอบขึ้นบนจอ
 
