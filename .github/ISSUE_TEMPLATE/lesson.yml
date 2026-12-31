@@ -1,0 +1,33 @@
+name: อ่านบทเรียนแล้วไม่เข้าใจ
+description: บอกประโยคที่อ่านแล้วติด หรือประโยคที่คิดว่าผิด
+title: "บทเรียน: "
+body:
+  - type: markdown
+    attributes:
+      value: คนที่เพิ่งเริ่มเห็นจุดที่ยากได้ดีที่สุด ไม่ต้องรู้คำตอบก่อนเขียน *(English is fine, too.)*
+  - type: input
+    id: chapter
+    attributes:
+      label: บทที่เท่าไร
+      placeholder: บทที่ 4 Framebuffer หัวข้อ 4.2
+    validations:
+      required: true
+  - type: textarea
+    id: sentence
+    attributes:
+      label: ประโยคไหน
+      description: copy ประโยคหรือโค้ดจากบทเรียนมาวาง
+    validations:
+      required: true
+  - type: textarea
+    id: understood
+    attributes:
+      label: คุณเข้าใจว่าอย่างไร
+      description: เขียนด้วยคำของคุณเอง หรือบอกว่าติดที่คำไหน
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: ถ้าลองรันแล้ว ได้ผลอะไร
+      description: คำสั่งที่พิมพ์ และข้อความที่ได้กลับมา ถ้าไม่ได้ลอง ปล่อยว่างได้

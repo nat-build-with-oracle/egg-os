@@ -118,8 +118,8 @@ def board(name, base, card=None):                           # what is plugged in
             for end in ("out", "back"): more += ["-chardev", f"socket,id={end},path={NET['wire']}/{end},server=on,wait=off"]
             more += ["-object", "filter-redirector,id=f1,netdev=n,queue=tx,outdev=out", "-object", "filter-redirector,id=f2,netdev=n,queue=tx,indev=back"]
     if name == "11-level": more = ["-device", f"loader,addr={symbol(base, 'nothing'):#x},data=0xDEADBEEF,data-len=4"]      # rubbish in .bss, as after a warm start
-    return [tool("qemu-system-aarch64"), "-M", "raspi3ap", *more, "-kernel", base + ".img"]
-CARDS = {"08-sdcard", "09-fat32", "10-files", "10-tree", "13-menu", "13-reset", "21-egg"}
+    return [tool("qemu-system-aarch64"), "-M", "raspi3ap", *more, *(o for d in CHECK if name == "00-check" for o in ("-device", d + ",bus=usb-bus.0")), "-kernel", base + ".img"]
+CARDS = {"00-check", "08-sdcard", "09-fat32", "10-files", "10-tree", "13-menu", "13-reset", "21-egg"}
 
 class Pi:
     def __init__(self, name, base, card=None):
@@ -787,6 +787,82 @@ def thai(pi):                                               # every cell of 10 x
     expect("backspace after the screen moved", [line("> echo ") + s, s, line("> ")], first=18)
     return not wrong, "; ".join(wrong) or "Thai words, marks above and below, SARA AM, backspace, broken bytes, the edge and scrolling: every cell as expected"
 PROOFS["05-thai"] = thai
+
+CHECK = ["usb-hub,id=hub,port=1", "usb-mouse,port=1.1", "usb-kbd,port=1.2"]                    # what is plugged in for 00
+def check(pi):                                              # 00: everything in order; then parts that are missing or broken, which have to say so
+    name, base, card = "00-check", pi.base, os.path.join(work, "00-check.card"); plugged = CHECK[:]; wrong = []; pi.__exit__()
+    def report(base=base, card=None, usb=(), see=None):     # the lines of the serial line, by name: ("OK", the words)
+        CHECK[:] = usb
+        try:
+            with Pi(name, base, card) as b:
+                s = b.hears("issues/1\n", 90); see and see(b, s)
+        finally: CHECK[:] = plugged
+        return {l[:7].strip(): (l[7:11].strip(), l[11:]) for l in s.split("\n") if l[7:]}
+    def expect(what, said, **lines):                        # part1="NOT type ee": how these lines have to begin. All the others: OK
+        wrong.extend(f"{what}: it ended before the line {k}" for k in whole if not k.startswith("1") and k not in said)       # a part that stops all the rest
+        for k, (how, words) in said.items():
+            want = lines.pop(k, None); have = f"{how} {words}"
+            if want is None and how == "NOT" and not (k in ("power", "speed") and "does not say" in words) or want and not have.startswith(want): wrong.append(f"{what}: {k} {have}")
+        wrong.extend(f"{what}: no line {k}" for k in lines)
+    squares = lambda b: [(lambda w, h, px: tuple(px[(146 * w + x) * 3:][:3]))(*b.picture()) for x in (132, 292, 452)]
+    RED, GREEN, BLUE = (0xD0, 0, 0), (0, 0x80, 0), (0, 0, 0xD0)
+    def same(b, s):                                         # letters of 16 x 16 pixels, read back off the picture: what stands on the serial line, nothing else
+        font = {tuple(int(v, 16) for v in re.findall(r"0x(\w\w)", l)): chr(32 + k) for k, l in enumerate(l for l in open(os.path.join(here, "font.h")) if l.startswith("    {"))}
+        def screen():
+            w, h, px = b.picture(); ink = lambda x, y: px[(y * w + x) * 3:][:3] != b"\x10\x24\x3c"
+            return [("".join(font.get(tuple(sum(ink(16 + c * 16 + x * 2, 9 + r * 18 + y * 2) << x for x in range(8)) for y in range(8)), "?") for c in range(43))).rstrip() for r in range(29)]
+        rows = [l for l in screen() if l and not l.startswith("colour") and l.count("?") < 20]; lines = [l.rstrip() for l in s.strip().split("\n") if not l.startswith("colour")]; time_ = lambda ls: [re.sub(r"\d+ s since", "N s since", l) for l in ls]
+        if time_(rows) != time_(lines): wrong.append(f"the screen does not say what the serial line says: {[(a, c) for a, c in zip(time_(rows), time_(lines)) if a != c][:2] or (len(rows), len(lines))}")
+        if squares(b) != [RED, GREEN, BLUE]: wrong.append(f"squares {squares(b)}")
+        now = lambda: next(l for l in screen() if l.startswith("time ")); one, end = now(), time.time() + 20
+        while now() == one and time.time() < end: time.sleep(.5)
+        if now() == one: wrong.append("the seconds stand still")
+    hashed = lambda: hashlib.sha256(open(card, "rb").read()).hexdigest(); before = hashed()
+    whole = report(card=card, usb=plugged, see=same)
+    expect("all there", whole, start="OK EL2, now EL1, at 80000", board="OK 9020e0 Pi 3 A+ 1.0", memory="OK 448 MB", card="OK SD", block0="OK ends with 55 aa", part1="OK type 0c, 511 MB at 2048", FAT32="OK name COURSE", usb="OK 3 devices",
+           **{"1": " 0409:55aa class 09 full hub", "1.1": " 0627:0001 class 03 full mouse", "1.2": " 0627:0001 class 03 full kbd"})
+    writes = lambda b: bool(re.search(r"0x(18|19|1a|1b|1c|1d|20|21|26)(?!000000)[0-3][0-9ab]00[0-3][0-9a-f]\b", subprocess.check_output([tool("llvm-objdump"), "-d", b + ".elf"], text=True)))      # CMD24 to 29, 32, 33, 38, as sd.h gives them: they write, protect or erase. The other program shows that this look finds one
+    if hashed() != before or writes(base) or not writes(build("08-sdcard")): wrong.append("it can write to the card")
+    unread = dict(block0="NOT not read", part1="NOT not read", FAT32="NOT not read")
+    expect("no card, nothing at the USB", report(), card="NOT no card or no answer", usb="OK nothing is plugged in", **unread)
+    def other(change):                                      # the first blocks of a card with something else in them
+        to = card + ".other"
+        with open(card, "rb") as f: head = bytearray(f.read(1 << 21))
+        change(head)
+        with open(to, "wb") as f: f.write(head); f.truncate(1 << 29)
+        return to
+    def put(at, b): return lambda head: head.__setitem__(slice(at, at + len(b)), b)
+    expect("no signature", report(card=other(put(510, b"\0\0"))), block0="NOT ends with 00 00, not 55 aa", part1="NOT not read", FAT32="NOT not read")
+    expect("GPT", report(card=other(put(450, b"\xee"))), part1="NOT type ee: GPT, we need MBR", FAT32="NOT not read")
+    expect("an empty partition", report(card=other(put(1 << 20, bytes(512)))), FAT32="NOT its first block is not right")
+    def changed(**files):                                   # the same program, built from a copy with other words in it
+        global here, work
+        was = here, work; to = os.path.join(work, "00-broken"); os.makedirs(to, exist_ok=True)
+        for f in os.listdir(here):
+            if f.endswith((".h", ".inc", ".ld", ".S")) or f == name + ".c": shutil.copy(os.path.join(here, f), to)
+        for f, words in files.items():
+            f = os.path.join(to, {"check": name + ".c"}.get(f, f + ".h")); text = open(f, encoding="utf-8").read()
+            for old, new in words:
+                if old not in text: raise SystemExit(f"00-check: its proof looks for {old!r} in {os.path.basename(f)}")
+                text = text.replace(old, new)
+            open(f, "w", encoding="utf-8").write(text)
+        try: here = work = to; return build(name)
+        finally: here, work = was
+    short = [("run(usb_part, 25000)", "run(usb_part, 3000)"), ("run(card_part, 5000)", "run(card_part, 2000)")]; silent = "NOT the firmware is silent"; nowhere = "0x01000000"             # RAM, where nobody answers
+    expect("a firmware that is silent", report(changed(pi=[("MAILBOX = 0x3F00B880", "MAILBOX = " + nowhere)]), card), board=silent, memory=silent, clock=silent, screen=silent, heat=silent, power=silent, speed="NOT the firmware", usb="NOT nothing that answers", **{"": "NOT no power for USB"})
+    expect("controllers that are silent", report(changed(pi=[("EMMC = 0x3F300000", "EMMC = " + nowhere), ("USB = 0x3F980000", "USB = 0x01100000")], check=short), card), card="NOT no card or no answer", usb="NOT not finished", **unread)
+    expect("controllers that are not there", report(changed(pi=[("EMMC = 0x3F300000", "EMMC = 0x80000000"), ("USB = 0x3F980000", "USB = 0x80000000")]), card), card="NOT fault 37 at 800000", usb="NOT fault 37 at 800000", **unread)
+    lies = "if (tag == 0x30046) got[0] = 0x50005; if (tag == 0x30006) got[1] = 85000; if (tag == 0x10002) got[0] = 0xa01041; return ok;"
+    expect("a bad day", report(changed(pi=[("REG(0x3F003004)", f"REG({nowhere})")], check=[*short, ("got[1] = m[6]; return ok;", "got[1] = m[6]; " + lies)]), card), timer="NOT the system timer stands", card="NOT no card or no answer", usb="NOT not finished", heat="NOT 85.0 C, too hot", power="NOT 5 V too low now, 50005", speed="NOT the ARM is slowed down now", board="NOT a01041 is no Pi 3 we know", **unread)
+    expect("a B whose hub is silent", report(changed(check=[("got[1] = m[6]; return ok;", "got[1] = m[6]; if (tag == 0x10002) got[0] = 0xa020d3; return ok;")]), card), board="OK a020d3 Pi 3 B+ 1.3", usb="NOT not even the hub of this board")
+    expect("a card that does not send a block", report(changed(check=[("sd_read(0, shelf);", "sd_read(1 << 22, shelf);")]), card), block0="NOT the card does not send it", part1="NOT not read", FAT32="NOT not read")        # it has no such block: CMD17 ends with an error
+    hurt = report(changed(check=[("static void power_lines(void) {", "static void power_lines(void) { (void)REG(0x80000000);")]), card)
+    if hurt.get("fault", ("",))[0] != "NOT" or "class 37 at 80000000" not in hurt["fault"][1]: wrong.append(f"a fault in the report itself: {hurt.get('fault')}")
+    seen = []; turned = [("ask[6] = ask[11] = TALL;", "ask[6] = ask[11] = TALL; ask[19] = 1;")]
+    expect("no interrupts, colours turned", report(changed(irq=[("REG(0x40000040) = 1 << 1;", "")], check=turned), card, see=lambda b, s: seen.extend(squares(b))), ticks="NOT no timer interrupt", card="NOT not tried without a timer", usb="NOT not tried without a timer", screen="NOT", **unread)
+    if seen != [BLUE, GREEN, RED]: wrong.append(f"turned colours are shown as {seen}")
+    return not wrong, "; ".join(wrong) or f"{len(whole)} lines, the same on the screen and on the serial line; card: {whole['card'][1]}, {whole['FAT32'][1]}; not one byte of the card changed; 12 times something was missing or broken, and each time its line said NOT with the reason; the lines after it came, too, except after a fault in the report itself"
+PROOFS["00-check"] = check
 
 if __name__ == "__main__":
     what, *rest = sys.argv[1:] or ["help"]
