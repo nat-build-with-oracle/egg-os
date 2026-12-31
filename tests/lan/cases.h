@@ -81,6 +81,7 @@ static const char *untouched() { return root->configured ? "it was configured al
 static const char *zero() { return lan.zero_packets < 3 ? "no packet of 0 byte after a frame that is a multiple of 512" : ecm(); }
 static const char *in_time() { return ready_at < 3100 * MS || ready_at > 3500 * MS ? "it was not ready within 0.1 s after the link" : ecm(); }
 static const char *recovered() { return root && root->configured != 2 ? "not configuration 2" : 0; }
+static const char *nothing_torn() { return damaged ? "net_receive gave the rest of a broken frame as if it were a frame" : 0; }
 static const char *no_frame_lost() { return lan.dropped ? "a frame went out before there was a link" : ecm(); }
 
 #define THREE MAC "><><><"
@@ -121,6 +122,7 @@ static Case cases[] = {
     { "ERR: out, the ACK for the last packet gets lost", 20000, out_unheard_last, MAC "><>+{0,1}<>+{0,1}<><><><", recovered },
     { "ERR: in, the first packet of an answer comes broken", 20000, in_lost_first, MAC "><>+{0,2}<><><><><", recovered },
     { "ERR: in, the second packet of an answer comes broken", 20000, in_lost_middle, MAC "><>+{0,2}<><><><><", recovered },
+    { "ERR: in, the same: the rest of that answer is not given to the program as a frame", 20000, in_lost_middle, MAC "><>+{0,2}<><><><><", nothing_torn },
     { "ERR: in, the ACK for the second packet gets lost: it comes twice, and counts once", 20000, in_unheard, SIX, ecm },
     { "ERR: in, the ACK for the last packet gets lost", 20000, in_unheard_last, SIX, ecm },
     { "toggle: the adapter goes on with the wrong one, in", 20000, toggle_in, MAC "><><>+{0,2}<><><><", recovered },

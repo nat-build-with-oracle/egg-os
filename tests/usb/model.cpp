@@ -75,6 +75,9 @@ static struct Inject {                              // what goes wrong on purpos
     int lose_ss_control, lose_ss_interrupt;         // the start split does not reach the hub
     int lose_cs_control, lose_cs_data;              // the hub answers a complete split, and the host does not hear it: control data, or a report
     int lose_cs_token;                              // the hub does not hear a complete split, control
+    int lose_cs_in;                                 // the same, only where the device answers with data or a receipt
+    int silent_nyet;                                // the controller halts at a NYET and gives no reason. Seen on the chip of the Pi (dwc_otg, dwc_otg_fiq_fsm.c)
+    int hide_mdata;                                 // HCTSIZ does not show that the data was only the first part
     int lose_from;                                  // the first report that this happens to: 1, 2, ...
     int late_count; ns late;                        // the TT begins an interrupt transaction later than it could
     int late_control_count; ns late_control;
@@ -169,7 +172,9 @@ static void hub_request(Dev *d) {
     }
     if (a[0] == 0x23 && a[1] == 8) {                // CLEAR_TT_BUFFER, USB 11.24.2.3
         if (index != 1) { refuse(d); return; }      // one TT for all ports: the index is 1
-        for (int i = 0; i < 2; i++) if (d->pipe[i].addr == (value >> 4 & 127) && d->pipe[i].ep == (value & 15)) { d->pipe[i].state = 0; d->pipe[i].busy = false; }
+        rule(!(value >> 13 & 3) && !(value >> 11 & 3), "CLEAR_TT_BUFFER: not the type of endpoint 0, or a reserved bit (USB Table 11-18)");
+        // The direction counts, too. For endpoint 0 the text leaves open whether one request empties both; Linux (hub.c) sends one for each, so we are strict
+        for (int i = 0; i < 2; i++) if (d->pipe[i].addr == (value >> 4 & 127) && d->pipe[i].ep == (value & 15) && d->pipe[i].in == (value >> 15 & 1)) { d->pipe[i].state = 0; d->pipe[i].busy = false; }
         count.cleared++; d->stage = 2; return;
     }
     if (index < 1 || index > d->port_count) { refuse(d); return; }
@@ -303,7 +308,10 @@ static Answer slow_transaction(Dev *hub, int port, int addr, int ep, bool low, b
     if (in) {
         Answer a = dev_in(d, ep);
         int *bad = type == INTERRUPT ? &d->bad_report : &d->bad_control;
-        if (*bad && a.kind == DATA) { --*bad; return answer(NONE); }        // the CRC is wrong: no ACK, so the device keeps it
+        if (*bad && a.kind == DATA) {               // the CRC is wrong: no ACK, so the device keeps it
+            --*bad; if (type != INTERRUPT) return answer(NONE);
+            a.kind = ERRS;                          // the data did come, and it takes its time
+        }
         return a;
     }
     if (d->bad_control) { d->bad_control--; return answer(NONE); }
@@ -353,7 +361,8 @@ static Answer start_control(Dev *hub, int port, int addr, int ep, bool low, bool
 static Answer complete_control(Dev *hub, int port, int addr, int ep, bool in) {
     for (int i = 0; i < 2; i++) {
         Pipe *p = &hub->pipe[i];
-        if (!p->x || p->addr != addr || p->ep != ep || p->in != in || p->port != port) continue;
+        if (!p->x || p->addr != addr || p->ep != ep || p->in != in) continue;       // USB appendix B, Match_split_state: the direction counts, the port does not
+        rule(p->port == port, "a complete split names another port than its start split (USB 8.4.2.3)");
         if (p->state == 1) return answer(NYET);
         p->state = 0; return p->a;                  // ready becomes old: the same answer again, until a new start split
     }
@@ -366,13 +375,13 @@ static void periodic_begin(void *who, int i) {      // the hub asks the interrup
     if (hub->bus_free > now) { at(hub->bus_free, periodic_begin, hub, i); return; }
     if (now >= frame_begin(p->x + 4)) { count.aborted++; return; }           // USB 11.18.6.2: too late, it is dropped
     Answer a = slow_transaction(hub, p->port, p->addr, p->ep, p->low, true, 0, 0, 0, INTERRUPT);
-    ns begin = now, end = now + slow_time(p->low, true, a.kind == DATA ? a.n : 0);
+    ns begin = now, end = now + slow_time(p->low, true, a.n);
     hub->bus_free = end;
     if (end >= frame_begin(p->x + 4) || end > frame_end_1ms(begin)) { count.aborted++; return; }        // USB 11.18.6.1: stopped, no ACK for the device
     if (a.kind == DATA) dev_ack(behind(hub, p->port, p->addr, p->low), p->ep);
     if (a.kind == NONE) a = answer(ERRS);           // USB 11.20: no second try for interrupt endpoints
     int f = frame_of(end), k = 0;
-    if (a.kind == DATA && frame_of(begin) != f) {   // USB 11.18.5: over the edge of a microframe the data comes in two parts
+    if (a.n && frame_of(begin) != f) {              // USB 11.18.5: over the edge of a microframe the data comes in two parts; if the CRC is wrong, MDATA and then ERR (11.20.4)
         ns header = p->low ? 37 * US : 5 * US, one = p->low ? 5400 : 670, edge = frame_begin(f) - begin;
         k = edge > header ? (edge - header) / one : 0;
         if (k > a.n + 2) k = a.n + 2;
@@ -428,13 +437,13 @@ static void host_gets(const Answer &a, int size) {           // data on its way 
     if (a.n > size) { end(TOO_LONG, 5 * US); return; }                      // USB 8.7.4: babble
     if (a.pid != MDATA && a.pid != pid && (ch.character >> 18 & 3) == BULK) { ch.happened |= WRONG_TOGGLE; again(5 * US); return; }
         // it says ACK, drops the packet and goes on: dwc2, hcd_intr.c only counts it. That it does not halt is ASSUMED
-    if (a.pid != MDATA && a.pid != pid) { end(WRONG_TOGGLE, 5 * US); return; }        // USB 8.6: it is a packet that we already have
+    if (a.pid != MDATA && a.pid != pid) { end(WRONG_TOGGLE, 5 * US); return; }        // USB 8.6: it is a packet that we already have. A split halts, without DONE (dwc_otg_hcd_intr.c)
     if (a.n > asked) { end(TOO_LONG, 5 * US); return; }
     memcpy(ram(), a.data, a.n);
-    // The next PID stands in the register, as the driver of Linux reads it. After MDATA: MDATA, as its isochronous split code expects;
-    // that the same holds for interrupt endpoints is ASSUMED
+    // The next PID stands in the register, as the driver of Linux reads it. After MDATA: MDATA, as its isochronous split code expects.
+    // Whether the same holds for interrupt endpoints nobody says: the driver for the Pi (dwc_otg_fiq_fsm.c) looks only at the length there. So both ways are tested
     u32 packets = (ch.size >> 19 & 0x3FF) - 1;
-    ch.size = (u32)(a.pid == MDATA ? MDATA : DATA1 - pid) << 29 | packets << 19 | (asked - a.n);
+    ch.size = (u32)(a.pid == MDATA && !inject.hide_mdata ? MDATA : DATA1 - pid) << 29 | packets << 19 | (asked - a.n);
     ch.memory += a.n;
     if (a.pid == MDATA) count.mdata++;
     if (packets && a.n == size) { ch.happened |= ACKED; again(US); return; }           // more to come. USB 5.8.3: a short packet ends it
@@ -469,6 +478,7 @@ static void begin(void *who, int id) {              // the packets go over the w
             end(a.kind == ACK ? ACKED : NAKED, 3 * US); return;
         }
         if (type == CONTROL && inject.lose_cs_token) { inject.lose_cs_token--; end(TRANS_ERROR, 5 * US); return; }
+        if (type == CONTROL && in && inject.lose_cs_in) { inject.lose_cs_in--; end(TRANS_ERROR, 5 * US); return; }
         Answer a; bool heard = false;
         for (int i = 0; i < (type == INTERRUPT ? tries : 1) && !heard; i++) {
             a = type == INTERRUPT ? complete_periodic(hub, port, addr, ep, low, i) : complete_control(hub, port, addr, ep, in);
@@ -478,7 +488,7 @@ static void begin(void *who, int id) {              // the packets go over the w
         }
         if (!heard) { end(TRANS_ERROR, 5 * US); return; }
         switch (a.kind) {
-        case NYET: count.nyet++; end(NOTYET, 3 * US); return;
+        case NYET: count.nyet++; if (type == CONTROL && inject.silent_nyet) { inject.silent_nyet--; end(0, 3 * US); return; } end(NOTYET, 3 * US); return;
         case NAKS: end(NAKED, 3 * US); return;
         case STALLS: end(STALLED, 3 * US); return;
         case ERRS: count.err++; end(TRANS_ERROR, 3 * US); return;
@@ -669,7 +679,7 @@ static void once_only() {                           // a driver may try a silent
 }
 static void finish() {
     said[said_count] = 0; once_only();
-    bool same = matches(running->want, said), left = inject.lose_ss_control || inject.lose_ss_interrupt || inject.lose_cs_control || inject.lose_cs_token || inject.lose_cs_data || inject.late_count || inject.late_control_count || inject.lose_control;
+    bool same = matches(running->want, said), left = inject.lose_ss_control || inject.lose_ss_interrupt || inject.lose_cs_control || inject.lose_cs_token || inject.lose_cs_in || inject.silent_nyet || inject.lose_cs_data || inject.late_count || inject.late_control_count || inject.lose_control;
     for (int i = 0; i < dev_count; i++) left |= devs[i].bad_control || devs[i].bad_report;
     const char *missing = running->happened ? running->happened() : 0;
     left |= left_over() != 0;

@@ -54,6 +54,12 @@ MENDS = [
 static int send_bulk(void *data, u32 n) {"""),
     (None, "    pid_out = next_pid(0);                          // also", "    if (!done && HAPPENED(0) & 8) { wake(bulk_out); pid_out = DATA0; return 0; }\n    pid_out = next_pid(0);                          // also"),
     (None, "    pid_in = next_pid(1);                           // also", "    if (HAPPENED(1) & 8) { wake(0x80 | bulk_in); pid_in = DATA0; return 0; }\n    pid_in = next_pid(1);                           // also"),
+    ("the rest of a frame that broke off is not a frame", "    static int open;\n", "    static int open, torn;\n"),
+    (None, "    if (!(HAPPENED(1) & 1)) return 0;\n    u32 left = SIZE(1) & 0x7FFFF;                   // what was asked for and did not come\n",
+     """    u32 left = SIZE(1) & 0x7FFFF;                   // what was asked for and did not come
+    if (!(HAPPENED(1) & 1)) { torn |= left < FRAME; return 0; }      // some packets had arrived: the next transfer brings only the rest
+    if (torn) { torn = 0; return 0; }
+"""),
 ]
 
 
