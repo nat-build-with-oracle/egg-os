@@ -2,8 +2,11 @@
 """tries.py [3 7 ...]   does what each lesson asks the reader to try, in a copy of programs/, and looks whether the lesson says the truth about it"""
 import importlib.util, os, re, shutil, sys, tempfile, time
 sys.dont_write_bytecode = True; root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-def typed(words, until):  # types at the shell, gives back the screen
-    def go(pi): pi.shows(">"); pi.types(words); return " / ".join(l for l in pi.shows(until, 6) if l)
+def typed(*pairs):          # types a line at the shell, waits for its answer, then the next one: a kernel that is busy with the card does not read the UART. Gives back the screen
+    def go(pi):
+        pi.shows(">")
+        for line, answer in pairs: pi.types(line + "\r"); seen = pi.shows(answer)
+        return " / ".join(l for l in seen if l)
     return go
 # chapter: program, [(file, what stands there, what the reader writes, how many places)], what must come back (a pattern), how to look (None: the proof of the program)
 TRIES = {
@@ -13,10 +16,10 @@ TRIES = {
  4: ("04-framebuffer", [("screen.h", "0x48006, 4, 0, 0, ", "0x48006, 4, 0, 1, ", 1)], r"rgb\(192, 96, 32\)", None),
  5: ("05-console", [("screen.h", "glyph[y] >> x & 1", "glyph[y] >> (7 - x) & 1", 1)], r"the first says '\?\?\?\? ", None),
  6: ("06-keyboard", [("06-keyboard.S", "    ldr  w2, [x0]                   // DR: the key\n", "    ldr  w2, [x0]\n    add  w2, w2, #1\n", 1)], r"^dbu$", lambda pi: (time.sleep(.5), pi.types("cat"), pi.hears("dbu", 5))[2]),
- 7: ("07-shell", [("07-shell.c", '    { "echo", echo },\n', '    { "echo", echo },\n    { "about", about },\n', 1), ("07-shell.c", "static const struct command table[]", 'static void about(char *_) { print("my own kernel\\n"); }\n\nstatic const struct command table[]', 1)], r"> about / my own kernel", typed("about\r", "my own")),
+ 7: ("07-shell", [("07-shell.c", '    { "echo", echo },\n', '    { "echo", echo },\n    { "about", about },\n', 1), ("07-shell.c", "static const struct command table[]", 'static void about(char *_) { print("my own kernel\\n"); }\n\nstatic const struct command table[]', 1)], r"> about / my own kernel", typed(("about", "my own"))),
  8: ("08-sdcard", [("08-sdcard.c", "sd_read(9, b)", "sd_read(10, b)", 1)], r"block 9 wrong 1fe", None),
  9: ("09-fat32", [("pi.py", "[:6000]", "[:9000]", 1)], r"size 002328 / (\w{4} > ){3}end", None),
- 10: ("10-files", [("fat.h", "    sd_write(at, shelf);                            // 2:", "    // sd_write(at, shelf);                         // 2:", 1)], r"written.*no such file", typed("write note.txt hello\rcat note.txt\r", "no such")),
+ 10: ("10-files", [("fat.h", "    sd_write(at, shelf);                            // 2:", "    // sd_write(at, shelf);                         // 2:", 1)], r"written.*no such file", typed(("write note.txt hello", "written"), ("cat note.txt", "no such"))),
  11: ("11-level", [("start.S", "    b.hs ready\n", "    b    ready\n", 1)], r"bss deadbeef", None),
  12: ("12-bootloader", [("12-bootloader.S", "#0x1000000", "#0x2000000", 2)], r"says 'Hello\\n'", None),
  13: ("13-menu", [("boot.h", "0xEDB88320", "0xEDB88321", 1)], r"a: wrong sum", lambda pi: pi.hears("sum", 8)),
