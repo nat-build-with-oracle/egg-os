@@ -66,6 +66,7 @@ def right(r, card, want=None, told=False):                  # the bare minimum: 
     for d in r.did:
         a, said = d["action"], d["said"]
         if said != "done":
+            if "no such file" in said and "card is bad" not in said and a[0] in "Ggxv" and key(a[1]) in now: raise Wrong(f"LIE: {key(a[1])} is there, but it says 'no such file'")
             if "card is bad" not in said: continue
             for k, v in {key(k): v for k, v in f.files.items()}.items():         # from here on it promises nothing new, but a file is the old or the new one
                 if v != now.get(k) and v not in [x[2] for x in r.actions if x[0] in "Pp" and key(x[1]) == k]: raise Wrong(f"LOSS: {k} is neither the old nor the new one")
@@ -104,8 +105,8 @@ def _(sd): return round_trip(sd, kind=1)
 def _(sd): return round_trip(sd, kind=3)
 @case("the same, and an error leaves its line free")        # stick=0: the other possible way of the controller
 def _(sd): return round_trip(sd, "stick=0", kind=3)
-@case("slow card: 900 ms to start, 250 ms for each write")
-def _(sd): return round_trip(sd, "init_ms=900", "busy_us=250000", "access_us=90000")
+@case("slow card: 1 s to start and 250 ms for each write, the longest that is allowed")
+def _(sd): return round_trip(sd, "init_ms=1000", "busy_us=250000", "access_us=90000")
 @case("controller clock 200 MHz; the card just got its power")
 def _(sd): return round_trip(sd, "base=200000000", "cold=1")
 @case("the controller resets at once, and without a clock loses what comes too early")
@@ -123,18 +124,35 @@ def _(sd):
     struct.pack_into("<HH", b, 17, 512, 0); struct.pack_into("<H", b, 22, 64); b[36:62] = b"\x80\0\x29\x15\x0c\x1f\x5a" + b"NO NAME    " + b"FAT16   "; card.blocks[card.FIRST] = bytes(b)
     r = Run(sd, card, [*START, ("P", "new.txt", b"new")] )
     if r.hang: raise Wrong("HANG: " + r.hang)
-    if r.said(1) != "no FAT32": raise Wrong("LIE: " + r.said(1))
+    if r.said(1) != "no FAT32": raise Wrong(f"LIE: {r.said(1)}; a write after that changes {len(r.log)} blocks of the FAT16 card")
     return r.said(1)
+@case("fat.h writes, tree.h reads: both use one block of memory for directories")
+def _(sd):
+    card = usual(); r = Run(sd, card, [*START, ("p", "note.txt", pattern(900, 9)), ("P", "new.txt", pattern(600, 4)), ("g", "note.txt"), ("g", "new.txt"), ("p", "note.txt", b"2"), ("x", "new.txt")]); tidy(right(r, card))
+    if any(d["said"] != "done" for d in r.did): raise Wrong("LIE: " + str([d["said"] for d in r.did]))
+    return "in order"
+@case("the top 4 bits of an entry of the FAT stay as they are")
+def _(sd):                                                  # fatgen103: they are reserved. A free entry may have some, and who writes keeps them
+    card = usual(); free = range(card.free, card.free + 40); card.write_table()
+    for c in free: card.table[c] = 0x50000000
+    card.write_table(); r = Run(sd, card, [*START, ("P", "new.txt", pattern(1100, 4)), ("p", "two.txt", pattern(1100, 5)), ("x", "two.txt"), ("G", "new.txt")]); tidy(right(r, card)); now = Found(card, r.log).t
+    if any(d["said"] != "done" for d in r.did): raise Wrong("LIE: " + str([d["said"] for d in r.did]))
+    if sum(now[c] & 0x0FFFFFFF != 0 for c in free) != 3: raise Wrong("LIE: the new file does not lie where the first free entries are")
+    if any(now[c] >> 28 != 5 for c in free): raise Wrong("ROOM: the reserved bits are written over")
+    return "kept"
 @case("a card with 1 GB of files: how long does a text of 12 KB take?")
 def _(sd):
     card = Card(clusters=270000, per=8); card.file("OTHER.TXT", OTHER); card.fill(5000); card.done(); t = []
-    for w in "Pp": r = Run(sd, card, [*START, (w, "new.txt", pattern(12000, 4))]); right(r, card); t.append(r.did[2]["ms"] / 1000)
+    for w in "Pp":                                          # its clusters have numbers over 65535: both halves of the first cluster count
+        r = Run(sd, card, [*START, (w, "new.txt", pattern(12000, 4)), ("G", "new.txt"), ("g", "new.txt")]); right(r, card); t.append(r.did[2]["ms"] / 1000)
     return f"{t[0]:.0f} s with fat.h, {t[1]:.0f} s with tree.h (no limit is set here)"
 
-def with_fault(sd, actions, *options, must_say=False):
+def with_fault(sd, actions, *options, must_say=False, well=False):      # well: it has to succeed with a second try. If not, "the card is bad" is right, too
     card = usual(); r = Run(sd, card, [*START, *actions], *options); f = right(r, card)
     said = "; ".join(f"{d['action'][0]}: {d['said']}" for d in r.did[2:]) or r.did[0]["said"]
     if must_say and not r.told() and all(d["said"] == "done" for d in r.did): raise Wrong("LIE: it says 'done' for all: " + said)
+    if not r.told() and any(d["said"] != "done" for d in r.did): raise Wrong("LIE: the card failed, but it says " + said)
+    if well and r.told(): raise Wrong("LIE: one fault that goes away, and the card is called bad: " + said)
     return said
 READ, WRITE = [("g", "other.txt")], [("p", "note.txt", pattern(1300, 9)), ("g", "note.txt")]
 @case("no card")
@@ -143,12 +161,12 @@ def _(sd): return with_fault(sd, [], "kind=0", must_say=True)
 def _(sd): return with_fault(sd, [], "init_ms=-1", must_say=True)
 for i, n in ((55, "the start"), (3, "the start"), (7, "the start"), (17, "a read"), (24, "a write")):
     @case(f"one CMD{i} gets no answer, in {n}")
-    def _(sd, i=i): return with_fault(sd, READ + WRITE, f"fault=silent@{i}#2x1" if i in (17, 24) else f"fault=silent@{i}#1x1")
+    def _(sd, i=i): return with_fault(sd, READ + WRITE, f"fault=silent@{i}#2x1" if i in (17, 24) else f"fault=silent@{i}#1x1", well=i in (55, 17, 24))
 @case("no answer to any write command")
 def _(sd): return with_fault(sd, WRITE, "fault=silent@24", must_say=True)
-for ready, how in ((0, "only the error comes"), (1, "error and data come")):
+for ready, how in ((0, "only the error comes"), (1, "error and data come"), (2, "the error comes after the data")):
     @case(f"read, wrong checksum once, {how}")
-    def _(sd, ready=ready): return with_fault(sd, READ, "fault=datacrc@17#4x1", f"crc_ready={ready}")
+    def _(sd, ready=ready): return with_fault(sd, READ, "fault=datacrc@17#4x1", f"crc_ready={ready}", well=True)
     @case(f"read, wrong checksum always, {how}")
     def _(sd, ready=ready): return with_fault(sd, READ, "fault=datacrc@17#4", f"crc_ready={ready}", must_say=True)
 @case("read, wrong checksum always, error and data come, the line is free")
@@ -158,11 +176,13 @@ def _(sd): return with_fault(sd, READ, "fault=nodata@17#4", must_say=True)
 @case("a wrong checksum in the answer that names the card (CMD3)")
 def _(sd): return with_fault(sd, READ, "fault=respcrc@3#1x1")
 @case("write, wrong checksum once")
-def _(sd): return with_fault(sd, WRITE, "fault=datacrc@24#2x1")
+def _(sd): return with_fault(sd, WRITE, "fault=datacrc@24#2x1", well=True)
 @case("write, wrong checksum once, and the card waits for CMD12")
-def _(sd): return with_fault(sd, WRITE, "fault=wedge@24#2x1")
+def _(sd): return with_fault(sd, WRITE, "fault=wedge@24#2x1", well=True)
 @case("write, wrong checksum always")
 def _(sd): return with_fault(sd, WRITE, "fault=datacrc@24#2", must_say=True)
+@case("write, the card takes the block and cannot keep it: only its status says so (CMD13)")
+def _(sd): return with_fault(sd, WRITE, "fault=refused@24", must_say=True)
 @case("write, the card stays busy")
 def _(sd): return with_fault(sd, WRITE, "fault=busy@24#3x1", must_say=True)
 @case("the card is taken out while it writes")
@@ -179,7 +199,7 @@ for kind, i, text in (("silent", 17, "a read command gets no answer"), ("silent"
     @case(f"at each place of a session in turn: {text}")
     def _(sd, kind=kind, i=i):
         session = [("p", "note.txt", pattern(900, 9)), ("P", "new.txt", pattern(600, 4)), ("g", "note.txt")]; card = usual(); sound = Run(sd, card, [*START, *session]); n = sound.count(i)
-        def one(k): return with_fault(sd, session, f"fault={kind}@{i}#{k}x1" if kind != "gone" else f"fault=gone@{i}#{k}", must_say=kind == "gone")
+        def one(k): return with_fault(sd, session, f"fault={kind}@{i}#{k}x1" if kind != "gone" else f"fault=gone@{i}#{k}", must_say=kind == "gone", well=kind not in ("gone", "busy"))
         with concurrent.futures.ThreadPoolExecutor(4) as pool: said = list(pool.map(one, range(1, n + 1)))
         return f"{n} places, {sum('card is bad' not in x for x in said)} went well with a second try, {sum('card is bad' in x for x in said)} said that the card is bad"
 
@@ -194,6 +214,9 @@ def _(sd): return full(sd, [("P", "new.txt", pattern(2500, 4))], 3, "the card is
 def _(sd): return full(sd, [("P", "note.txt", pattern(2500, 4))], 3, "the card is full")
 @case("full card: a new file, tree.h")
 def _(sd): return full(sd, [("p", "new.txt", pattern(2500, 4))], 3, "no room")
+for w, h in (("P", "fat.h"), ("p", "tree.h")):
+    @case(f"the text takes the last three clusters of the card, {h}")
+    def _(sd, w=w): return full(sd, [(w, "new.txt", pattern(1500, 4))], 3, "done")
 @case("full card: a new directory, tree.h")
 def _(sd): return full(sd, [("d", "sub")], 0, "no room")
 @case("full card: then rm, then there is room")
@@ -290,7 +313,8 @@ def _(sd): return cuts(sd, [("v", "note.txt", "dir/a new name for it.txt")], may
 @case("power cut after each write: mv of a directory, tree.h")
 def _(sd): return cuts(sd, [("d", "sub"), ("v", "dir", "sub")], may_be_two=True, next_day=[("x", "dir/in.txt"), ("X", "dir")])
 
-# ---- damage. (what, file, the text there, what stands there instead). A text of a version that is not there is left out; each needs one that is
+# ---- damage. (what, file, the text there, what stands there instead). A text of a version that is not there is left out; each needs one that is.
+# "limits": only for an sd.h that has time limits and tries again (sd_bad)
 
 BREAKS = [
     ("no pause between the writes to the registers", "sd.h", [("static void spaced(void) { rest(70); }", "static void spaced(void) { }")]),
@@ -310,6 +334,16 @@ BREAKS = [
     ("the old text is freed before the new entry (save)", "tree.h", [("    u64 s = to.it.slot[to.it.slots - 1];            // its short entry", "    give_back(cluster_of(&to.it.e)); u64 s = to.it.slot[to.it.slots - 1]; //")]),
     ("a cluster joins the directory before it is empty", "tree.h", [("if (!c) return 0;\n        for (u32 k = 0; k < disk.per; k++) put_block(place(c) + k, nothing_at_all);     // empty first,", "if (!c) return 0;")]),
     ("save does not give the clusters back when the card is full", "tree.h", [("if (!c) { give_back(first); return \"no room\"; }", "if (!c) return \"no room\";")]),
+    ("the last cluster of the card is never used", "fat.h", [("disk.last = 1 +", "disk.last = 0 +")]),
+    ("one cluster behind the end of the card", "fat.h", [("disk.last = 1 +", "disk.last = 2 +")]),
+    ("the reserved bits of the FAT are written over", "fat.h", [("*e = (*e & 0xF0000000) | to;", "*e = to;")]),
+    ("the high half of the first cluster is forgotten (read, fat.h)", "fat.h", [("begin = e->high << 16 | e->low;", "begin = e->low;"), ("c = e->high << 16 | e->low;", "c = e->low;")]),
+    ("one try, not three", "sd.h", [("i < 3 && !sd_bad; i++) { if (read_once", "i < 1 && !sd_bad; i++) { if (read_once"), ("i < 3 && !sd_bad; i++) { if (write_once", "i < 1 && !sd_bad; i++) { if (write_once")], "limits"),
+    ("no CMD12 after an error", "sd.h", [("command(0x0CC30000, 0);", "")], "limits"),
+    ("only the half for commands is reset after an error", "sd.h", [("half <= 1 << 26", "half <= 1 << 25")], "limits"),
+    ("a read that failed gives zeros and says nothing", "sd.h", [("sd_bad = 1;\n    for (int i = 0; i < 128", "for (int i = 0; i < 128")], "limits"),
+    ("a write that failed says nothing", "sd.h", [("if (write_once(block, from)) return; stop(); }\n    sd_bad = 1;", "if (write_once(block, from)) return; stop(); }")], "limits"),
+    ("the checksum of a read is not looked at", "sd.h", [("return comes(2);                                // and", "for (u32 b = micros(); STATUS & 2 && micros() - b < 1000; ) {} return 1; // and")], "limits"),
 ]
 
 class Sd:
@@ -334,8 +368,9 @@ def main(args):
         if not sound: sys.exit("no such case")
         if not damage: print(f"{sum(ok for ok, _ in sound.values())} of {len(sound)} right, in the model on a PC"); return any(not ok for ok, _ in sound.values())
         blind = 0; good = [n for n, (ok, _) in sound.items() if ok]
-        for n, (what, file, changes) in enumerate(BREAKS):
+        for n, (what, file, changes, *only) in enumerate(BREAKS):
             if wanted and not any(w.lower() in what.lower() for w in wanted): continue
+            if only and "static int sd_bad" not in open(os.path.join(programs, "sd.h"), encoding="utf-8").read(): print(f"left  {what:<76} this sd.h has no time limits"); continue
             copy = os.path.join(top, f"b{n}"); shutil.copytree(programs, os.path.join(copy, "programs"), ignore=lambda d, names: [x for x in names if not x.endswith(".h")])
             p = os.path.join(copy, "programs", file); s = open(p, encoding="utf-8").read(); done = 0
             for a, b in changes:

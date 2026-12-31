@@ -4,7 +4,9 @@
 //   [BCM]   BCM2835 ARM Peripherals, chapter 5 (EMMC): the registers and their bits; chapter 6: the functions of the pins
 //   [HC]    SD Host Controller Simplified Specification 3.00: inhibit bits 2.2.9, interrupts 2.2.17, clock 3.2, errors 3.10
 //   [SD]    SD Physical Layer Simplified Specification: states 4.1, start 4.2.3, responses 4.9, card status 4.10, timing 4.12
-//   [LINUX] drivers/mmc/host/sdhci-iproc.c and sdhci.c: a write that follows another one too early may be lost; data timeout counts the card clock
+//   [LINUX] drivers/mmc/host/sdhci-iproc.c: a second write to the SAME register within two clocks of the card may be lost, DATA excepted; it waits
+//           four clocks after each write up to 400 kHz, 10 us while there is no clock; the data timeout counts the card clock. core/block.c: status after a write
+//   [UBOOT] drivers/mmc/bcm2835_sdhci.c says it of writes to any registers. The model takes this stricter reading: a loss seen here may never be seen on a chip
 // What nobody of these says about this chip is an option, and run.py tries both sides
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +30,7 @@ static struct {
     int cmd_on, dat_on;                             // the two inhibit bits
     u64 last_write; u32 last_reg; int wrote;        // for the spacing
     u64 clock_since; int changed_on;
-    u32 buffer[128]; int words, filling, reading;   // the 512 bytes between DATA and the wire
+    u32 buffer[128]; int words, filling, reading, bad;   // the 512 bytes between DATA and the wire
     int answered;                                   // a response has come since the last command
 } hc;
 
@@ -66,7 +68,7 @@ static void rule(const char *t) {
 // ---- the card. [SD] figure 4-1 and 4-2
 
 enum { IDLE, READY, IDENT, STBY, TRAN, SENDING, RCV, PRG };
-static struct { int state, app, asked8; u32 rca, illegal; u64 ready_at; } card = { TRAN, 0, 0, 0x4711, 0 };    // the firmware has used it before us
+static struct { int state, app, asked8; u32 rca, errors; u64 ready_at; } card = { TRAN, 0, 0, 0x4711, 0 };    // the firmware has used it before us
 static int seen[64];                               // how often each command came
 static FILE *journal;
 
@@ -85,10 +87,10 @@ static int wired(void) {                            // [BCM] 6.2: the slot is on
     if (wifi) rule("the WiFi chip is on the same controller as the card (pins 34 to 39)");
     return slot && !wifi;
 }
-static u32 status_word(int before) { u32 s = before << 9 | (before != PRG) << 8 | card.app << 5 | card.illegal; card.illegal = 0; return s; }
+static u32 status_word(int before) { u32 s = before << 9 | (before != PRG) << 8 | card.app << 5 | card.errors; card.errors = 0; return s; }
 
 enum { NO = -1, R0, R1, R1B, R2, R3, R6, R7 };
-static int refuse(void) { card.illegal = 1 << 22; card.app = 0; return NO; }                                   // [SD] 4.10.1: ILLEGAL_COMMAND stands in the next response
+static int refuse(void) { card.errors |= 1 << 22; card.app = 0; return NO; }                                   // [SD] 4.10.1: ILLEGAL_COMMAND stands in the next response
 static int card_takes(int index, u32 arg, u32 *r) { // what the card says to a command
     int s = card.state, app = card.app;
     seen[index]++;
@@ -97,7 +99,7 @@ static int card_takes(int index, u32 arg, u32 *r) { // what the card says to a c
     if (!m.kind || fault("silent", index)) return index ? NO : R0;
     if (index == 0) {
         if (now < hc.clock_since + 74 * m.clock_ns) rule("CMD0 before the card had 74 clocks");                // [SD] 6.4.1
-        card.state = IDLE; card.app = card.asked8 = 0; card.rca = 0; card.illegal = 0; card.ready_at = 0; return R0;
+        card.state = IDLE; card.app = card.asked8 = 0; card.rca = 0; card.errors = 0; card.ready_at = 0; return R0;
     }
     if (app && index == 41) {
         card.app = 0;
@@ -165,8 +167,9 @@ static void data_failed(u32 bits) { failed(bits, 1); }
 static void data_here(u32 bad) {                    // a block from the card stands in the buffer
     if (card.state == SENDING) card.state = TRAN;
     if (bad) {
-        hc.buffer[7] ^= 0x10; failed(DCRC, 1);
-        if (!m.crc_ready) return;                   // option: is READ_RDY set, too, when the checksum was wrong?
+        hc.buffer[7] ^= 0x10; hc.bad = 1;           // option: 0: only the error comes, 1: READ_RDY with it, 2: READ_RDY first, and the error when the 16 bits of the checksum are in
+        if (m.crc_ready == 2) later(clocks(18), data_failed, DCRC); else failed(DCRC, 1);
+        if (!m.crc_ready) return;
     }
     hc.words = 128; hc.reading = 1; raise(READ_RDY);
 }
@@ -175,6 +178,9 @@ static void written(u32 _) {                        // the block has gone over t
     if (!m.kind) { failed(DCRC, 1); return; }       // nobody says "right"
     if (fault("datacrc", 24)) { card.state = TRAN; failed(DCRC, 1); return; }  // [SD] 4.3.4: a block with a wrong checksum is thrown away
     if (fault("wedge", 24)) { card.state = RCV; failed(DCRC, 1); return; }     // the same, and the card waits for CMD12
+    if (fault("refused", 24)) {                     // [SD] 4.10.1, ERROR, CC_ERROR, WP_VIOLATION: the block came well, but the card could not keep it. Only its status says so
+        card.errors |= 1 << 19; card.state = PRG; later((u64)m.busy_us * 1000, prg_done, DATA_DONE); return;
+    }
     memcpy(m.image + (size_t)block * 512, hc.buffer, 512); m.writes++;
     if (journal) { fwrite(&block, 4, 1, journal); fwrite(hc.buffer, 512, 1, journal); fflush(journal); }
     card.state = PRG;
@@ -213,7 +219,7 @@ static void start_command(u32 v) {
     if (data && (hc.blocks & 0x3FF) != 512) RULE("CMD%d with blocks of %u byte", index, hc.blocks & 0x3FF);
     if (data && !!(v & 0x10) != (index == 17)) RULE("CMD%d goes in the wrong direction (bit 4)", index);
     if (!data && (index == 17 || index == 24)) RULE("CMD%d without data (bit 21)", index);
-    m.commands++; hc.cmd = v; hc.answered = 0; hc.cmd_on = 1; hc.filling = hc.reading = hc.words = 0;
+    m.commands++; hc.cmd = v; hc.answered = 0; hc.cmd_on = 1; hc.filling = hc.reading = hc.words = hc.bad = 0;
     if (data || want == 3) hc.dat_on = 1;
     memset(way.r, 0, sizeof way.r); way.index = index; way.kind = card_takes(index, hc.arg, way.r);
     if (way.kind >= 0 && fits[way.kind] != want) RULE("CMD%d asks for a response of kind %d, the card gives kind %d", index, want, fits[way.kind]);
@@ -268,7 +274,7 @@ static u32 reads(u32 r) {
     case RESP + 4: case RESP + 8: case RESP + 12: return hc.resp[(r - RESP) / 4];
     case DATA:
         if (!hc.reading || !hc.words) { rule("a word is read from DATA when none is there (INTERRUPT bit 5)"); return 0xDEADBEEF; }
-        { u32 v = hc.buffer[128 - hc.words]; if (!--hc.words) { hc.reading = 0; if (!(hc.intr & DCRC)) later(clocks(4), dat_free, DATA_DONE); } return v; }
+        { u32 v = hc.buffer[128 - hc.words]; if (!--hc.words) { hc.reading = 0; if (!hc.bad) later(clocks(4), dat_free, DATA_DONE); } return v; }
     case STATUS: return hc.cmd_on | hc.dat_on << 1 | hc.dat_on << 2 | (card.state == PRG ? 0 : 0xF << 20);
     case CONTROL0: return hc.c0;
     case CONTROL1: return hc.c1;
