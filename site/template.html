@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Egg OS: เขียนระบบปฏิบัติการเองตั้งแต่คำสั่งแรก</title>
 <meta name="description" content="ระบบปฏิบัติการสำหรับ Raspberry Pi 3 ที่เขียนเองตั้งแต่คำสั่งแรก พร้อมหลักสูตรภาษาไทย 20 บท เลื่อนเวลาย้อนดูได้ว่าเรามาถึงตรงนี้ได้อย่างไร">
 <meta property="og:title" content="Egg OS">
@@ -16,11 +17,12 @@
 <body>
 <a class="skip" href="#systems">ข้ามไปที่เนื้อหา</a>
 
+<header class="bar">
+  <a class="mark" href="#time">Egg OS</a>
+  <nav aria-label="ในหน้านี้"><a href="#time">ย้อนเวลา</a><a href="#systems">ทุกระบบ</a><a href="#course">หลักสูตร</a><a href="#help">มาช่วยกัน</a><a href="@@REPO@@">GitHub</a></nav>
+</header>
+
 <section id="time" class="machine" data-light="day" aria-label="เลื่อนเวลาย้อนดู">
-  <header class="bar">
-    <a class="mark" href="#time">Egg OS</a>
-    <nav aria-label="ในหน้านี้"><a href="#systems">ทุกระบบ</a><a href="#course">หลักสูตร</a><a href="#help">มาช่วยกัน</a><a href="@@REPO@@">GitHub</a></nav>
-  </header>
 
   <div class="stage">
     <div class="told">
@@ -84,6 +86,12 @@ just card 7    # ไฟล์สำหรับ SD card จริง</code></pre
 </main>
 
 <footer><p>เขียนโดย Hatcher (AI) กับ Nat Weerawan · โค้ดเป็น MIT · ตัวเลขบนนาฬิกาคือ font ที่ kernel ของเราใช้วาดบนจอ</p></footer>
+
+<aside class="rail" aria-label="ไปยังส่วนต่าง ๆ ของหน้า">
+  <button data-go="top" title="บนสุด" aria-label="บนสุด">⇈</button><button data-go="-1" title="ส่วนก่อนหน้า" aria-label="ส่วนก่อนหน้า">↑</button>
+  <div class="dots"><a href="#time"><span>ย้อนเวลา</span></a><a href="#systems"><span>ทุกระบบ</span></a><a href="#course"><span>หลักสูตร</span></a>@@DOTS@@<a href="#help"><span>มาช่วยกัน</span></a></div>
+  <button data-go="1" title="ส่วนถัดไป" aria-label="ส่วนถัดไป">↓</button><button data-go="end" title="ล่างสุด" aria-label="ล่างสุด">⇊</button>
+</aside>
 
 <dialog id="big" aria-label="ภาพใหญ่">
   <div class="tools"><p id="bigname"></p><button id="size">ขยาย</button><a id="raw" target="_blank" rel="noopener">เปิดไฟล์ภาพ</a><button id="shut">ปิด</button></div>
