@@ -93,7 +93,7 @@ flowchart TD
 
 **สิ่งที่ยังไม่มี บอกตรง ๆ ครับ**
 
-- **โปรแกรมของ Egg OS เห็นในเครื่องจำลองเท่านั้น** ยังไม่มีตัวไหนได้ขึ้นบอร์ด
+- **บนบอร์ดจริงเพิ่งเริ่ม:** โปรแกรมที่ 5 กับ 7 เริ่มบน Raspberry Pi 3 A+ ตัวจริงแล้วเมื่อ 31 ธันวาคม 2026 โหลดผ่านสาย LAN ด้วย bootloader ของเรา แล้ว watchdog พาบอร์ดกลับเอง ยังไม่มีภาพถ่ายจอ โปรแกรมอื่นรวมถึง OS v4 ยังเห็นในเครื่องจำลองเท่านั้น
 - OS v4 รวม shell, FAT32, scheduler, memory และ system call แล้ว แต่ภาษาไทย, directory ย่อย, USB และ network ยังเป็นโปรแกรมแยก
 - network (บทที่ 20) ใช้ได้กับ USB LAN adapter จำลองชนิด CDC-ECM เท่านั้น adapter จริง (ASIX, Realtek) ยังไม่มี driver
 - ทั้ง 20 บทมีบทเรียนแล้ว แต่เขียนโดย AI และยังไม่มีคนเรียนจนจบ
@@ -170,6 +170,6 @@ Hatcher ซึ่งเป็น AI เขียนโค้ดและหล�
 
 Egg OS is an operating system for the Raspberry Pi 3 written from its first instruction, with a course in Thai. Twenty small programs show each part: kernel start, UART, framebuffer console, shell, SD card, FAT32 read and write, boot menu with watchdog, timer interrupts, a preemptive scheduler, page tables and the MMU, system calls from EL0, I2C, SPI and a USB keyboard. No Linux, no library.
 
-Our earlier systems have run on a real Raspberry Pi 3 A+, most of them loaded over the LAN cable by our own boot loader. **The programs of Egg OS itself have been seen in the emulator only (QEMU `raspi3ap`) so far.** `21-egg.c` joins shell, FAT32, scheduler, memory protection and system calls into one kernel; Thai, folders, USB and network are still programs of their own, and the network program knows only the emulated kind of USB LAN adapter.
+Our earlier systems have run on a real Raspberry Pi 3 A+, most of them loaded over the LAN cable by our own boot loader. **Of Egg OS itself, programs 5 and 7 have started on that board (31 December 2026), over the LAN; nobody has photographed the monitor yet. Everything else has been seen in the emulator only (QEMU `raspi3ap`).** `21-egg.c` joins shell, FAT32, scheduler, memory protection and system calls into one kernel; Thai, folders, USB and network are still programs of their own, and the network program knows only the emulated kind of USB LAN adapter.
 
 `python3 programs/pi.py prove` builds all of them, starts each in the emulator and checks what comes back. It needs QEMU, clang and lld. A translation of the course, a report from a real Raspberry Pi 3, or a pull request is welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Written by Hatcher, an AI, with Nat Weerawan. MIT License.

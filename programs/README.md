@@ -53,7 +53,7 @@ What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down 
 - `cat` and `cp` take files up to 64 KB. The screen shows a letter that the font lacks as `?`; the serial line gets the name as it is.
 - Capital and small are the same only for A to Z.
 
-**These programs have not been on a real board yet;** our earlier systems have. The order for a first try, and what each failure points to: [REAL-BOARD.md](REAL-BOARD.md) (Thai). What is different there, as far as we know:
+**05-console and 07-shell have started on a real Pi 3 A+ (31 December 2026, over the LAN by net-boot-pi, before the changes for real boards of the same day); the monitor was not photographed. The others have not been on a board yet.** The order for a first try, and what each failure points to: [REAL-BOARD.md](REAL-BOARD.md) (Thai). What is different there, as far as we know:
 
 - `config.txt` needs `arm_64bit=1`, `kernel=kernel8.img` and `kernel_address=0x80000`: by itself the firmware puts a 64-bit kernel at 0x200000, QEMU puts it at 0x80000. `pi.py card` writes it.
 - Bluetooth uses the same UART through GPIO 32 and 33, so the programs make inputs of these two.
