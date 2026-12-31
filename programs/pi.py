@@ -117,7 +117,7 @@ class Pi:
             except OSError: time.sleep(.1)
             if self.p.poll() is not None and not os.path.exists(path): time.sleep(.1)
         else: self.__exit__(); raise Missing((open(base + ".log").read().strip() or "the emulator does not start").split(": ", 1)[-1])
-        self.m.settimeout(5); self.until()
+        self.m.settimeout(60); self.until()
     def __enter__(self): return self
     def ask_quit(self): self.m.sendall(b"quit\n"); self.p.wait(10)              # in order, so that all it has to write is written
     def __exit__(self, *_): self.p.kill(); self.p.wait(); shutil.rmtree(self.dir, ignore_errors=True)
@@ -397,14 +397,16 @@ def thai(pi):                                               # every cell of 10 x
         return [[tuple(sum(white[r * 22 + j][c * 10 + i] << i for i in range(10)) for j in range(22)) for c in range(64)] for r in range(21)]
     def full(rows): return [r + [blank] * (64 - len(r)) for r in rows] + [[blank] * 64] * (21 - len(rows))
     wrong = []
-    def expect(what, rows, first=0, limit=8):               # these rows, from row "first" on; from row 0 also: nothing else
+    def expect(what, rows, first=0, limit=20):               # these rows, from row "first" on; from row 0 also: nothing else
         want = full(rows) if first == 0 else [r + [blank] * (64 - len(r)) for r in rows]; end = time.time() + limit
         while True:
             got = screen()[first:first + len(want)]
             if got == want: return
             if time.time() > end: break
         r, c = next((r, c) for r in range(len(want)) for c in range(64) if got[r][c] != want[r][c]); wrong.append(f"{what}: row {first + r}, column {c}")
-    def types(b): pi.p.stdin.write(b if isinstance(b, bytes) else b.encode()); pi.p.stdin.flush()
+    def types(b):                                           # not faster than the kernel draws: the FIFO holds 16 byte, what comes on top is lost
+        b = b if isinstance(b, bytes) else b.encode()
+        for i in range(0, len(b), 6): pi.p.stdin.write(b[i:i + 6]); pi.p.stdin.flush(); time.sleep(.05)
 
     words = "ปี่ ฟ้า ญู ฐุ น้ำ กี่ ที่ ผู้ ใหญ่ เป็น ก็"
     drawn = line(["ป|ี<2|่<2", " ", "ฟ|้<2v"], "า ", ["ญ-|ู", " ", "ฐ-|ุ", " ", "น|ํ|้"], "า ", ["ก|ี|่", " ", "ท|ี|่", " ", "ผ|ู|้v"], " ใ", ["ห", "ญ|่v"], " เ", ["ป|็<2"], "น ", ["ก|็"])

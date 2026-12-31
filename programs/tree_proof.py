@@ -19,7 +19,11 @@ def fill(card, dirs, files, gone=()):                       # the computer write
                 if os.path.exists(p): os.remove(p)
     else:
         image = card + "@@1M"
-        for d in dirs: pc.sh(pc.tool("mmd"), "-i", image, "::" + d)
+        os.environ["LC_ALL"] = "C.UTF-8"; made = set()       # mtools writes a Thai name rightly only in a UTF-8 locale
+        for d in dirs:                                      # and it makes no parents by itself
+            for k in range(d.count("/") + 1):
+                p = "/".join(d.split("/")[:k + 1])
+                if p not in made: made.add(p); pc.sh(pc.tool("mmd"), "-i", image, "::" + p)
         for n, data in [*files.items(), *((n, b"deleted") for n in gone)]: subprocess.run([pc.tool("mcopy"), "-o", "-i", image, "-", "::" + n], input=data, check=True)
         for n in gone: pc.sh(pc.tool("mdel"), "-i", image, "::" + n)
     return card
