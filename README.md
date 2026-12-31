@@ -155,6 +155,8 @@ Hatcher ซึ่งเป็น AI เขียนโค้ดและหล�
 
 โค้ดและหลักสูตรใช้ [MIT License](LICENSE) ตัวอักษรบนจอคือ [font8x8](https://github.com/dhepper/font8x8) ซึ่งเป็น public domain
 
+ตัวอักษรไทยใน `programs/thai-font.h` ดัดแปลงจาก IBM Plex Sans Thai Looped (ในชื่อ Egg Thai Bitmap) ไฟล์นี้ใช้ [SIL Open Font License 1.1](programs/thai-font-LICENSE.txt) ไม่ใช่ MIT
+
 ## In English
 
 Egg OS is an operating system for the Raspberry Pi 3 written from its first instruction, with a course in Thai. Twenty small programs show each part: kernel start, UART, framebuffer console, shell, SD card, FAT32 read and write, boot menu with watchdog, timer interrupts, a preemptive scheduler, page tables and the MMU, system calls from EL0, I2C, SPI and a USB keyboard. No Linux, no library.

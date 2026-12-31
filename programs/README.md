@@ -21,6 +21,7 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 | `03-uart.S` | 112 byte | `Hello` on the serial line |
 | `04-framebuffer.c` | 1 KB | the firmware answers, pitch 2560, 640 x 480; 0x2060C0 is shown as rgb(32, 96, 192) |
 | `05-console.c` | 4 KB | 100 lines, and one longer than the screen: read back off the picture letter by letter, the last 60 rows are there |
+| `05-thai.c` | 20 KB | Thai from UTF-8 in cells of 10 x 22: marks above, below and stacked, SARA AM, backspace, broken bytes. `echo สวัสดี` is on the screen: every cell is compared with `thai-font.h` |
 | `06-keyboard.S` | 104 byte | typed `cat`, came back `cat` |
 | `07-shell.c` | 5 KB | OS v1: `help`, `echo hi there` with two letters taken back, an unknown command, `clear` |
 | `08-sdcard.c` | 3 KB | reads block 0, writes block 9 and reads it back; the computer outside finds it in the image |
@@ -39,7 +40,7 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 | `21-egg.c` | 31 KB | OS v4, one kernel: EL1, MMU and caches, keyboard by interrupt, a clock and the shell as tasks, `ls`, `cat`, `write` (still there after power off), and `run NAME` for a program from the card in EL0 with its own address space. The programs of `egg-user/`: one prints by system call, one is stopped for reading the kernel, one never gives way until Ctrl-C |
 | `19-usb.c` | 3 KB | a USB keyboard at the port of the board, with no other driver: port reset, descriptors, address, reports; typed `hello usb`, came `hello usb` |
 
-What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`.
+What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`. For Thai: `utf8.h`, `thai-screen.h`, `thai-line.h` and `thai-font.h`, which `../tools/thai-font.py` makes.
 
 **What `10-tree` does not do, seen in the emulator only:**
 
