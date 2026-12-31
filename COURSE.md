@@ -1298,7 +1298,7 @@ Bootloader คือโปรแกรมที่วาง kernel ลง RAM �
  │ 15   Scheduler             หลาย task สลับกันทำงาน
  │        │                     context switch, round-robin
  │        ▼
- │ 16   Memory management     แต่ละ task มี memory ของตัวเอง
+ │ 16   Memory management     แปลง address ผ่าน page table
  │        │                     page table, MMU, cache
  │        ▼
  │ 17   System call           โปรแกรมขอให้ kernel ทำงานแทน
@@ -1345,7 +1345,7 @@ Interrupt ให้ hardware แจ้ง CPU เอง kernel จึงไม�
   │     save registers                kernel loop หยุดชั่วคราว
   │           │
   │           ▼
-  │        handler                    tick + 1 หรือเก็บตัวอักษร
+  │        handler                    tick + 1 หรือส่งตัวอักษรกลับ
   │           │
   │           ▼
   │     restore, eret                 กลับไปทำต่อที่จุดเดิม
@@ -1419,7 +1419,7 @@ Interrupt ให้ hardware แจ้ง CPU เอง kernel จึงไม�
 
 Scheduler แบ่งเวลา CPU ให้หลาย task
 
-- [ ] 15.1 Task: stack, register และ state
+- [ ] 15.1 Task: stack และ register
 - [ ] 15.2 Context switch: เก็บและคืน register
 - [ ] 15.3 Preemption: round-robin จาก timer IRQ
 
@@ -1428,8 +1428,8 @@ Scheduler แบ่งเวลา CPU ให้หลาย task
 ```
      task A         task B
      running         ready        15.1 Task
-        │                             แต่ละ task มี stack, register
-        │                             และ state ของตัวเอง
+        │                             แต่ละ task มี stack
+        │                             และ register ของตัวเอง
         ▼
     timer IRQ                     15.3 Preemption
         │                             ครบเวลาแล้วหยุด task ที่ทำงานอยู่
@@ -1506,7 +1506,7 @@ Scheduler แบ่งเวลา CPU ให้หลาย task
 
 **Overview**
 
-Page table กำหนดว่าแต่ละ task ใช้ memory ส่วนใดได้
+Page table กำหนดว่า virtual address ไปที่ physical address ใด และใครใช้ได้
 
 - [ ] 16.1 Page allocator: จัดสรร page ขนาด 4 KB
 - [ ] 16.2 Page table: แปลง virtual address เป็น physical address
@@ -1612,7 +1612,7 @@ User program ทำงานที่ EL0 และขอให้ kernel ทำ
       kernel    data abort        17.3 Isolation
        EL1          │                 memory ของ kernel เปิดเฉพาะ EL1
         │           ▼
-        │ eret   end task             kernel จบ task นั้น OS ทำงานต่อ
+        │ eret   stop                 kernel รายงานแล้วหยุด
         ▼
      x0 = 0                           กลับไป EL0 ทำคำสั่งถัดไป
 ```

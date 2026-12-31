@@ -44,7 +44,13 @@ static void page_free(u64 page) { used[(page - POOL) / 4096] = 0; }
 
 static void map(u64 va, u64 pa) {                   // the page of this virtual address is that physical one
     u64 *entry = &l2[va >> 21 & 511];
-    if ((*entry & 3) != TABLE) *entry = page_alloc() | TABLE;           // instead of a block of 2 MB: 512 pages, none of them mapped
+    if ((*entry & 3) != TABLE) {                    // instead of a block of 2 MB: 512 pages, none of them mapped
+        u64 table = page_alloc();
+        if (!table) return;
+        *entry = 0;                                 // no entry first, then the new one: a block may not become a table in one step
+        __asm__ volatile("dsb sy\n tlbi vmalle1\n dsb sy\n isb");
+        *entry = table | TABLE;
+    }
     u64 *l3 = (u64 *)(*entry & ~4095UL);
     l3[va >> 12 & 511] = pa | USED | PAGE | RAM;
     __asm__ volatile("dsb sy\n tlbi vmalle1\n dsb sy\n isb");
