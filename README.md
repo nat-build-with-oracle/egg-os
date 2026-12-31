@@ -95,7 +95,7 @@ flowchart TD
 
 - **บนบอร์ดจริงเพิ่งเริ่ม:** โปรแกรมที่ 5 กับ 7 เริ่มบน Raspberry Pi 3 A+ ตัวจริงแล้วเมื่อ 31 ธันวาคม 2026 โหลดผ่านสาย LAN ด้วย bootloader ของเรา แล้ว watchdog พาบอร์ดกลับเอง ยังไม่มีภาพถ่ายจอ โปรแกรมอื่นรวมถึง OS v4 ยังเห็นในเครื่องจำลองเท่านั้น
 - OS v4 รวม shell, FAT32, scheduler, memory และ system call แล้ว แต่ภาษาไทย, directory ย่อย, USB และ network ยังเป็นโปรแกรมแยก
-- network (บทที่ 20) ใช้ได้กับ USB LAN adapter จำลองชนิด CDC-ECM เท่านั้น adapter จริง (ASIX, Realtek) ยังไม่มี driver
+- network (บทที่ 20) ใช้กับ USB LAN adapter ที่มี configuration ชนิด CDC-ECM ตามเอกสาร Realtek RTL8152 และ RTL8153 มี จึงน่าจะใช้ได้โดยไม่ต้องเขียน driver เพิ่ม ASIX AX88179 รุ่นแรกไม่มี ทั้งหมดยังไม่ได้ลองบนบอร์ดจริง
 - ทั้ง 20 บทมีบทเรียนแล้ว แต่เขียนโดย AI และยังไม่มีคนเรียนจนจบ
 
 ## ลองเลย
@@ -107,11 +107,16 @@ brew install qemu llvm lld just
 sudo apt install qemu-system-arm clang lld llvm dosfstools mtools just
 
 git clone https://github.com/nat-build-with-oracle/egg-os && cd egg-os
-just prove        # build ทุกโปรแกรม แล้วทดสอบในเครื่องจำลอง ราว 1 นาที
+just prove        # build ทุกโปรแกรม แล้วทดสอบในเครื่องจำลอง หลายนาที
+just models       # USB hub, keyboard, LAN adapter และ SD card ที่เสีย จำลองบนคอมพิวเตอร์
 just screen 7     # OS v1 ในหน้าต่าง พิมพ์คำสั่งใน Terminal
 ```
 
 ไม่มี `just` ก็ได้: `python3 programs/pi.py prove`
+
+**มีบอร์ดจริง?** เริ่มจาก `just card 0` copy ไฟล์ลง SD card เปิดเครื่อง ถ่ายรูปจอหนึ่งรูป แล้วโพสต์ใน [issue 1](https://github.com/nat-build-with-oracle/egg-os/issues/1) โปรแกรมนี้ตรวจทุกส่วนของบอร์ดและไม่เขียนการ์ด
+
+![จอของโปรแกรมตรวจบอร์ด ในเครื่องจำลอง](pictures/00-check.png)
 
 ## หลักสูตร
 

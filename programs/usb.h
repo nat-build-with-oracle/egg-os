@@ -1,13 +1,14 @@
 // usb.h: a USB host for keyboards: the controller (DWC2), hubs, and finding what is plugged in. 19-usb.c is the simple one
-// Seen working in QEMU only. QEMU does not look at the low speed bit or at HCSPLT, and its hub is full speed,
-// so the lines for split transactions and for low speed have never been run: only a real board can show them.
+// Seen working in QEMU only. QEMU does not look at the low speed bit or at HCSPLT, and its hub is full speed.
+// The lines for split transactions have run against a model of the controller and the hub (pi.py, split) that we wrote
+// after the USB 2.0 specification, chapter 11: it shows the order and the microframes, not the real chip. Not tried on a board.
 // Facts about the registers and their timing as the drivers of Linux (dwc2) and Circle use them; no code from either.
 
 enum {                                              // registers of the DWC2 host controller
     AHB = USB + 0x008, CONFIG = USB + 0x00C, RESET = USB + 0x010, RXSIZE = USB + 0x024, TXSIZE = USB + 0x028,
     PERIODIC = USB + 0x100, HOST = USB + 0x400, FRAME = USB + 0x408, PORT = USB + 0x440, CLOCKS = USB + 0xE00,
     CHANNEL = USB + 0x500, SPLIT = USB + 0x504, HAPPENED = USB + 0x508, SIZE = USB + 0x510, MEMORY = USB + 0x514 };
-enum { DONE = 1, HALTED = 2, STALLED = 8, NAKED = 16, ACKED = 32, NOTYET = 64 };    // bits of HAPPENED
+enum { DONE = 1, HALTED = 2, STALLED = 8, NAKED = 16, ACKED = 32, NOTYET = 64, GARBLED = 128 };    // bits of HAPPENED. GARBLED: no answer, or a damaged one
 enum { HIGH = 0, FULL = 1, LOW = 2 };               // the speed, as the port register numbers it
 enum { CONTROL = 0, INTERRUPT = 3 };                // kinds of endpoint
 enum { DATA0 = 0, DATA1 = 2, SETUP = 3 };           // what a data packet calls itself
@@ -22,7 +23,7 @@ struct device {
     u32 every, next;                                // microseconds between two questions, and when the next one is due
 };
 static struct device devices[DEVICES];              // the address of devices[i] is i + 1
-static u8 dma[1024] BUFFER;                         // the one place where the controller reads and writes
+static volatile u8 dma[1024] BUFFER;                       // the one place where the controller reads and writes
 
 static void tell(char c) { put(c); print_char(c); } // to the serial line and to the screen
 static void tells(const char *s) { while (*s) tell(*s++); }
@@ -31,13 +32,14 @@ static u32 address_of(const struct device *d) { return d - devices + 1; }
 
 // ---- one transaction on channel 0
 
-static u32 channel(const struct device *d, u32 address, u32 ep, u32 type, u32 size, u32 in, u32 pid, u32 n, u32 split, u32 limit) {
+static u32 channel(const struct device *d, u32 address, u32 ep, u32 type, u32 size, u32 in, u32 pid, u32 n, u32 split, u32 odd) {
     REG(HAPPENED) = 0xFFFFFFFF;                     // forget what was before
     REG(SPLIT) = split;
     REG(SIZE) = pid << 29 | 1 << 19 | n;            // always one packet: the same way with and without a split
     REG(MEMORY) = (u32)(u64)dma | 0xC0000000;
-    u32 odd = type == INTERRUPT && !(REG(FRAME) & 1);        // a periodic transfer says in which frame: the next one
-    REG(CHANNEL) = 1u << 31 | odd << 29 | address << 22 | 1 << 20 | type << 18 | (d->speed == LOW) << 17 | in << 15 | ep << 11 | size;
+    u32 often = split && type == INTERRUPT ? 3 : 1;          // a split that got no answer is sent again at once, by the controller itself (11.18.4, rule 6)
+    u32 limit = type == INTERRUPT ? 20000 : 500000;
+    REG(CHANNEL) = 1u << 31 | odd << 29 | address << 22 | often << 20 | type << 18 | (d->speed == LOW) << 17 | in << 15 | ep << 11 | size;
     u32 begin = micros();
     while (!(REG(HAPPENED) & HALTED))
         if (micros() - begin > limit) {             // nothing answers, perhaps it was unplugged
@@ -53,32 +55,59 @@ static int outcome(u32 happened, u32 in, u32 n) {
     if (happened & DONE) return in ? n - (REG(SIZE) & 0x7FFFF) : n;          // SIZE counts down what did not come
     return happened & NAKED ? NAK : FAILED;
 }
-static void until_microframe(u32 m) {               // a high speed frame of 1 ms has 8 of 125 us
+// A periodic transfer says whether it wants an odd or an even (micro)frame, and goes out in the first one that fits.
+// This waits for microframe m (a frame of 1 ms has 8 of 125 us), or up to "late" after it, and gives back what to say for the one after m
+static u32 until_microframe(u32 m, u32 late) {
     u32 begin = micros();
-    while ((REG(FRAME) & 7) != m && micros() - begin < 2000) {}
+    while (((REG(FRAME) - m) & 7) > late && micros() - begin < 2000) {}
+    return !(m & 1);
 }
 // One data packet. Behind a high speed hub a slow device takes two steps: "start split" gives the hub the order,
 // the hub carries it out at the slow speed, and "complete split" fetches the result
 static int once(const struct device *d, u32 address, u32 ep, u32 type, u32 size, u32 in, u32 pid, u32 n) {
-    u32 limit = type == INTERRUPT ? 20000 : 500000;
-    if (!d->tt_hub) return outcome(channel(d, address, ep, type, size, in, pid, n, 0, limit), in, n);
+    u32 periodic = type == INTERRUPT, errors = 0;
+    if (!d->tt_hub) return outcome(channel(d, address, ep, type, size, in, pid, n, 0, periodic && !(REG(FRAME) & 1)), in, n);
     u32 split = 1u << 31 | 3 << 14 | d->tt_hub << 7 | d->tt_port;           // 3: the whole packet at once
-    if (type == INTERRUPT) until_microframe(0);     // so the start goes out in microframe 1
-    u32 happened = channel(d, address, ep, type, size, in, pid, n, split, limit);
+    // The start goes out in microframe 1, the hub speaks to the device in 2, and the result can be fetched in 3, 4 and 5 (11.18.4)
+    u32 happened = channel(d, address, ep, type, size, in, pid, n, split, periodic && until_microframe(0, 0));
     if (!(happened & ACKED)) return happened & NAKED ? NAK : FAILED;        // the hub did not take the order
-    for (u32 i = 0; i < (type == INTERRUPT ? 3 : 500); i++) {
-        if (type == INTERRUPT) until_microframe(2 + i);                     // goes out in microframe 3, 4, 5
-        else rest(125);
-        happened = channel(d, address, ep, type, size, in, pid, n, split | 1 << 16, limit);
-        if (happened & DONE || !(happened & (NOTYET | ACKED))) return outcome(happened, in, n);
+    static u8 first[64]; u32 have = 0;
+    for (u32 i = 0; i < (periodic ? 3 : 500); i++) {
+        u32 odd = periodic && until_microframe(2 + i, 1);
+        if (!periodic) rest(125);
+        happened = channel(d, address, ep, type, size, in, pid, in ? n : 0, split | 1 << 16, odd);      // what goes out went with the start
+        if (type == INTERRUPT && in && happened & DONE) {   // a report over the edge of a microframe comes in two parts (USB 2.0, 11.20.4)
+            int got = outcome(happened, in, n);
+            if (have + got > n) return FAILED;
+            for (int k = got; k--; ) dma[have + k] = dma[k];
+            for (u32 k = 0; k < have; k++) dma[k] = first[k];
+            have += got;
+            if (have == n || !got || have > sizeof first) return have;
+            for (u32 k = 0; k < have; k++) first[k] = dma[k];
+            continue;                               // it is short: is there more? If not, the hub says NYET
+        }
+        if (have && happened & NOTYET) return have;
+        if (happened & DONE) return outcome(happened, in, n);
+        // The answer of the hub was lost. It keeps the result: ask for it again. A new start would do the whole thing twice (11.17.1)
+        if (!periodic && happened & GARBLED && ++errors < 3) continue;
+        if (!(happened & (NOTYET | ACKED))) return outcome(happened, in, n);
     }
-    return type == INTERRUPT ? NAK : FAILED;        // the hub never had the result
+    if (have) return have;
+    return periodic ? NAK : FAILED;                 // the hub never had the result
+}
+static int control(const struct device *d, u32 address, u32 type, u32 request, u32 value, u32 index, void *data, u32 n);
+// CLEAR_TT_BUFFER, 11.17.5: after a failed split the hub may still keep the packet, and it has room for two only.
+// Endpoint 0 of this address, in both directions. The 1: we leave a hub in the setting where it has one translator for all ports
+static int give_up(const struct device *d, u32 address) {
+    if (d->tt_hub) for (u32 in = 0; in < 2; in++)
+        control(&devices[d->tt_hub - 1], d->tt_hub, 0x23, 8, in << 15 | CONTROL << 11 | address << 4, 1, 0, 0);
+    return FAILED;
 }
 static int packet(const struct device *d, u32 address, u32 size, u32 in, u32 pid, u32 n) {      // a control packet, until it is taken
     u32 begin = micros(), errors = 0; int got;
     while ((got = once(d, address, 0, CONTROL, size, in, pid, n)) == NAK || got == FAILED) {
-        if (got == FAILED && ++errors == 3) return FAILED;
-        if (micros() - begin > 500000) return FAILED;
+        if (got == FAILED && ++errors == 3) return give_up(d, address);
+        if (micros() - begin > 500000) return give_up(d, address);
         rest(100);
     }
     return got;
@@ -133,16 +162,18 @@ static void hub_port(struct device *hub, u32 port) {        // look at one port 
     if (request(hub, 0xA3, 0, 0, port, s, 4) != 4) return;  // GET_STATUS: s[0], s[1] how it is, s[2] what changed
     for (u32 bit = 0; bit < 5; bit++) if (s[2] >> bit & 1) request(hub, 0x23, 1, 16 + bit, port, 0, 0);     // CLEAR_FEATURE: seen
     struct device *d = found_at(address_of(hub), port);
-    if (d && (s[2] & 1 || !(s[0] & 1))) { forget(d); d = 0; }
+    if (d && (s[2] & 1 || (s[0] & 3) != 3)) { forget(d); d = 0; }    // bit 1 is 0: the hub switched the port off after an error. Begin again
     if (d || !(s[0] & 1)) return;
     rest(100000);                                   // the plug may still move
-    request(hub, 0x23, 3, 4, port, 0, 0);           // SET_FEATURE: reset this port
-    for (int i = 0; i < 50; i++) { rest(10000); if (request(hub, 0xA3, 0, 0, port, s, 4) == 4 && s[2] & 1 << 4) break; }
-    request(hub, 0x23, 1, 20, port, 0, 0);          // reset seen
-    rest(10000);
-    if (request(hub, 0xA3, 0, 0, port, s, 4) != 4 || !(s[0] & 2)) return;    // bit 1: the port is enabled
-    if (!attach(address_of(hub), port, s[1] & 2 ? LOW : s[1] & 4 ? HIGH : FULL))
+    for (int tries = 0; tries < 3; tries++) {       // some devices do not answer the first time
+        request(hub, 0x23, 3, 4, port, 0, 0);       // SET_FEATURE: reset this port
+        for (int i = 0; i < 50; i++) { rest(10000); if (request(hub, 0xA3, 0, 0, port, s, 4) == 4 && s[2] & 1 << 4) break; }
+        request(hub, 0x23, 1, 20, port, 0, 0);      // reset seen
+        rest(10000);
+        if (request(hub, 0xA3, 0, 0, port, s, 4) != 4 || !(s[0] & 2)) return;        // bit 1: the port is enabled
+        if (attach(address_of(hub), port, s[1] & 2 ? LOW : s[1] & 4 ? HIGH : FULL)) return;
         request(hub, 0x23, 1, 1, port, 0, 0);       // switch the port off: it must not answer at an address that we use again
+    }
 }
 static void hub_on(struct device *hub) {
     u8 h[8];
@@ -216,19 +247,25 @@ static int attach(u32 parent, u32 port, u32 speed) {        // a new device answ
 
 static void usb_power(void) {                       // the firmware switches the power of the controller on (tag 0x28001)
     static volatile u32 m[8] BUFFER = { 32, 0, 0x28001, 8, 0, 3, 3, 0 };    // device 3 = USB; state 3 = on, and wait
-    while (REG(MAILBOX + 0x18) & 0x80000000) {}
-    REG(MAILBOX + 0x20) = (u32)(u64)m | 8;
-    while (REG(MAILBOX + 0x18) & 0x40000000) {}
-    (void)REG(MAILBOX);
-    if ((m[6] & 3) != 1) tells("no power for USB\n");
+    u32 begin = micros(), answer = 0, mine = (u32)(u64)m | 8;
+    while (REG(MAILBOX + 0x38) & 0x80000000 && micros() - begin < 1000000) {}
+    REG(MAILBOX + 0x20) = mine;
+    while (answer != mine && micros() - begin < 1000000)                    // an answer to an older question is not ours
+        if (!(REG(MAILBOX + 0x18) & 0x40000000)) answer = REG(MAILBOX);
+    if (answer != mine || (m[6] & 3) != 1) tells("no power for USB\n");
+}
+static void settles(u32 bit, u32 want) {            // a bit of RESET, at most 100 ms: a controller without power never answers
+    u32 begin = micros();
+    while (((REG(RESET) & bit) != 0) != want) if (micros() - begin > 100000) { tells("the USB controller does not answer\n"); return; }
 }
 static void port_write(u32 set, u32 clear) {        // bits 1, 2, 3 and 5 are cleared by writing 1: do not write them back
     REG(PORT) = (REG(PORT) & ~(1 << 1 | 1 << 2 | 1 << 3 | 1 << 5 | clear)) | set;
 }
 static void usb_on(void) {
     usb_power();
-    while (!(REG(RESET) & 1u << 31)) {}             // until the bus inside the chip is idle
-    REG(RESET) = 1; while (REG(RESET) & 1) {}       // the controller
+    settles(1u << 31, 1);                           // until the bus inside the chip is idle
+    REG(CONFIG) &= ~(1 << 4 | 1 << 3);              // its PHY inside this chip: UTMI, 8 bits wide. A boot loader may have left something else
+    REG(RESET) = 1; settles(1, 0);                  // the controller
     REG(CLOCKS) = 0; rest(100000);
     REG(CONFIG) |= 1 << 29; rest(50000);            // we are the host
     REG(AHB) = 1 << 5 | 1 << 4;                     // DMA, and wait until a write to RAM is done
@@ -236,8 +273,8 @@ static void usb_on(void) {
     REG(RXSIZE) = 1024;                             // room in the controller, in words: received, to send, periodic
     REG(TXSIZE) = 1024 << 16 | 1024;
     REG(PERIODIC) = 1024 << 16 | 2048;
-    REG(RESET) = 0x10 << 6 | 1 << 5; while (REG(RESET) & 1 << 5) {}         // empty all send queues
-    REG(RESET) = 1 << 4; while (REG(RESET) & 1 << 4) {}                     // and the receive queue
+    REG(RESET) = 0x10 << 6 | 1 << 5; settles(1 << 5, 0);                    // empty all send queues
+    REG(RESET) = 1 << 4; settles(1 << 4, 0);                                // and the receive queue
     port_write(1 << 12, 0);                         // 5 V on
 }
 static void root_port(void) {                       // the port of the board: plugged in, unplugged?

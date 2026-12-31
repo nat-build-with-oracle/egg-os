@@ -38,7 +38,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
   ┌──────────►│
   │           ▼
   │      interrupt IN             19.3 HID
-  │           │                       ถามตามรอบเวลาที่อุปกรณ์กำหนด
+  │           │                       ถามทุก 10 ms
   │           ▼
   │     report 8 byte                 byte 0 = Shift, Ctrl, Alt
   │           │                       byte 2-7 = key ที่กดอยู่
@@ -49,13 +49,15 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 ## บทเรียน
 
+ไฟล์ที่ควรเปิดข้างบทนี้ อยู่ใน `programs/` คือ `19-usb.c`, `pi.h`
+
 ### ทำไม USB ถึงอยู่ท้ายสุด
 
 UART ส่ง byte ออกสายได้ใน 1 คำสั่ง USB ต้องถามอุปกรณ์ก่อนว่าเป็นใคร ตั้ง address ให้ เลือกการทำงาน แล้วจึงเริ่มใช้ และอุปกรณ์ไม่มีสิทธิ์พูดเอง host ต้องถามทุกครั้ง
 
 ### Host controller
 
-DWC2 เป็นวงจรที่ส่ง packet (ข้อมูลหนึ่งชุดบนสาย) ให้ เราเตรียม channel: ส่งไปที่อุปกรณ์ไหน endpoint (ช่องรับส่งหมายเลขหนึ่งภายในอุปกรณ์) ไหน ยาวเท่าไร ข้อมูลอยู่ที่ใดใน RAM แล้วเปิด bit 31 controller อ่านและเขียน RAM เองโดยไม่ผ่าน CPU เรียกว่า DMA มันใช้ bus address แบบเดียวกับ GPU ในบทที่ 4 จึงต้อง `| 0xC0000000`
+DWC2 เป็นวงจรที่ส่ง packet (ข้อมูลหนึ่งชุดบนสาย) ให้ เราเตรียม channel (ชุด register หนึ่งชุดสำหรับงานรับส่งหนึ่งงาน): ส่งไปที่อุปกรณ์ไหน endpoint (ช่องรับส่งหมายเลขหนึ่งภายในอุปกรณ์) ไหน ยาวเท่าไร ข้อมูลอยู่ที่ใดใน RAM แล้วเปิด bit 31 controller อ่านและเขียน RAM เองโดยไม่ผ่าน CPU เรียกว่า DMA มันใช้ bus address แบบเดียวกับ GPU ในบทที่ 4 จึงต้อง `| 0xC0000000`
 
 `transfer` รอจน channel หยุด แล้วดูว่าสำเร็จหรือไม่
 
@@ -68,7 +70,17 @@ DWC2 เป็นวงจรที่ส่ง packet (ข้อมูลหน
 5. อ่าน configuration เดินดูทีละส่วน หา class 3 (HID คืออุปกรณ์ที่คนใช้สั่งเครื่อง) protocol 1 (keyboard)
 6. สั่งใช้ configuration นั้น และขอ report แบบง่าย 8 byte
 
-คำขอแต่ละข้อผ่าน `control` มีสามช่วง: SETUP บอกว่าขออะไร DATA คือคำตอบ STATUS ยืนยันว่าได้รับ
+คำขอแต่ละข้อผ่าน `control` มีสามช่วง: SETUP บอกว่าขออะไร DATA คือคำตอบ STATUS ยืนยันว่าได้รับ บางคำขอไม่มี DATA
+
+เลขสองตัวแรกใน `control`
+
+| ตัวที่ 1 | ความหมาย |
+|---|---|
+| 0x80 | อุปกรณ์เป็นฝ่ายส่งคำตอบ |
+| 0x00 | เราสั่งอุปกรณ์ |
+| 0x21 | เราสั่ง interface ชนิด HID |
+
+ตัวที่ 2 คือ request: 5 SET_ADDRESS, 6 GET_DESCRIPTOR, 9 SET_CONFIGURATION, 11 SET_PROTOCOL (กับ 0x21)
 
 ### Report ของ keyboard
 
@@ -76,7 +88,7 @@ keyboard ไม่ได้ส่งตัวอักษร แต่ส่ง�
 
 เราจึงเทียบกับ report ก่อนหน้า ปุ่มที่เพิ่งปรากฏคือปุ่มที่เพิ่งกด ถ้าไม่เทียบ กดค้างครั้งเดียวจะได้ตัวอักษรซ้ำทุก report
 
-ถ้าไม่มีอะไรใหม่ keyboard ตอบ NAK ไม่ใช่ error แค่ถามใหม่ใน 10 มิลลิวินาที เมื่อสำเร็จต้องสลับ DATA0 กับ DATA1 ทุกครั้ง ทั้งสองฝั่งใช้ตรวจว่าไม่มี packet หายหรือซ้ำ
+ถ้าไม่มีอะไรใหม่ keyboard ตอบ NAK ไม่ใช่ error แค่ถามใหม่ใน 10 มิลลิวินาที USB เรียกการถามแบบนี้ว่า interrupt transfer แต่ไม่ใช่ interrupt ของ CPU แบบบทที่ 14 โปรแกรมเป็นคนวนถามเอง อุปกรณ์บอกรอบเวลาที่ต้องการไว้ใน endpoint descriptor `19-usb.c` ไม่อ่าน ใช้ 10 มิลลิวินาทีเสมอ และถือว่าเป็น endpoint หมายเลข 1 เมื่อสำเร็จต้องสลับ DATA0 กับ DATA1 ทุกครั้ง ทั้งสองฝั่งใช้ตรวจว่าไม่มี packet หายหรือซ้ำ
 
 ### ลองแก้ดู
 
@@ -87,17 +99,23 @@ keyboard ไม่ได้ส่งตัวอักษร แต่ส่ง�
 +static char letter(u8 code) { return code >= 4 && code < 30 ? 'A' + code - 4 : code == 0x2C ? ' ' : code == 0x28 ? '\n' : 0; }
 ```
 
-`just prove 19` ได้ `HELLO USB` keyboard ส่งแค่รหัสปุ่ม ตัวอักษรเป็นสิ่งที่ driver ตัดสิน การเปลี่ยนภาษาของ keyboard ก็เกิดตรงนี้
+`just prove 19` บรรทัด `19-usb` ขึ้นต้นด้วย `WRONG` และลงท้ายว่า came: `'HELLO USB'` (ในเครื่องจำลอง) ส่วนบรรทัด `19-keyboard` เป็นอีกโปรแกรมหนึ่ง ยังได้ `ok` keyboard ส่งแค่รหัสปุ่ม ตัวอักษรเป็นสิ่งที่ driver ตัดสิน การเปลี่ยนภาษาของ keyboard ก็เกิดตรงนี้
+
+ลองเสร็จแล้วใส่ `'a'` กลับ
+
+### พิมพ์เอง
+
+Terminal ของ `just run 19` คือสาย serial ไม่ใช่ USB keyboard พิมพ์เฉย ๆ จึงไม่มีอะไรขึ้น รอให้เห็น `class 3 keyboard` กด Ctrl-A แล้ว C เข้า monitor ของ QEMU สั่ง `sendkey h` จะเห็น `h` จาก kernel ขึ้นต่อท้าย `(qemu)` กด Ctrl-A แล้ว C อีกครั้งเพื่อออกจาก monitor (ในเครื่องจำลอง)
 
 ### ยังไม่ครบ
 
-driver นี้ผ่านกับ keyboard จำลองที่เสียบตรงกับบอร์ด keyboard จริงจำนวนมากใช้ความเร็วต่ำ และหลายคนเสียบผ่าน hub `19-keyboard.c` กับ `usb.h` ผ่าน hub จำลองได้แล้ว ส่วนความเร็วต่ำเขียนไว้แต่[ยังรอคนลองกับของจริง](https://github.com/nat-build-with-oracle/egg-os/issues/6) และบน Raspberry Pi 3 B กับ 3 B+ ช่อง USB ทุกช่องอยู่หลัง hub ที่อยู่บนบอร์ด driver นี้จึงใช้กับสองรุ่นนั้นไม่ได้
+driver นี้ผ่านกับ keyboard จำลองที่เสียบตรงกับบอร์ด keyboard จริงจำนวนมากใช้ความเร็วต่ำ และหลายคนเสียบผ่าน hub `19-keyboard.c` กับ `usb.h` ผ่าน hub จำลองได้แล้ว ส่วนความเร็วต่ำเขียนไว้แต่[ยังรอคนลองกับของจริง](https://github.com/nat-build-with-oracle/egg-os/issues/6) และบน Raspberry Pi 3 B กับ 3 B+ ช่อง USB ทุกช่องอยู่หลัง hub ที่อยู่บนบอร์ด `19-usb.c` จึงใช้กับสองรุ่นนั้นไม่ได้ `19-usb.c` ยังไม่ได้ลองบนบอร์ดจริงรุ่นไหนเลย
 
 ### คำถาม
 
 <details><summary>จะรองรับ Shift ต้องดู byte ไหน?</summary>
 
-byte 0 bit 1 คือ Shift ซ้าย bit 5 คือ Shift ขวา ถ้า bit ใด bit หนึ่งเป็น 1 ให้ `letter` คืนตัวใหญ่ ลองเพิ่มใน `19-usb.c` แล้ว `sendkey shift-h` ใน monitor ของ QEMU ใช้ทดสอบได้
+byte 0 bit 1 คือ Shift ซ้าย bit 5 คือ Shift ขวา ถ้า bit ใด bit หนึ่งเป็น 1 (`now[0] & 0x22`) ให้พิมพ์ตัวใหญ่ ลองเพิ่มใน `19-usb.c` แล้ว `sendkey shift-h` ใน monitor ของ QEMU ใช้ทดสอบได้
 
 </details>
 
@@ -105,7 +123,7 @@ byte 0 bit 1 คือ Shift ซ้าย bit 5 คือ Shift ขวา ถ้
 
 ### 19.1 Host controller
 
-[programs/19-usb.c:37](../programs/19-usb.c#L37)
+[programs/19-usb.c:39](../programs/19-usb.c#L39)
 
 ```c
 REG(CONFIG) |= 1 << 29; rest(50000);
@@ -121,7 +139,7 @@ REG(PORT) = 1 << 12; rest(20000);
 
 ### 19.2 Enumeration
 
-[programs/19-usb.c:55](../programs/19-usb.c#L55)
+[programs/19-usb.c:57](../programs/19-usb.c#L57)
 
 ```c
 control(0x80, 6, 0x100, d, 8);
@@ -137,7 +155,7 @@ control(0x00, 9, d[5], 0, 0);
 
 ### 19.3 HID
 
-[programs/19-usb.c:73](../programs/19-usb.c#L73)
+[programs/19-usb.c:75](../programs/19-usb.c#L75)
 
 ```c
 if (!transfer(1, 1, pid, now, 8)) continue;

@@ -46,7 +46,7 @@ void main(void) {
             if (!d->ep || (int)(micros() - d->next) < 0) continue;          // not yet: the device says how often
             d->next = micros() + d->every;
             if (d->kind == HUB) hub_changes(d);
-            else { u8 now[8]; if (poll(d, now, 8) >= 0) report(k, now); }
+            else { u8 now[8]; if (poll(d, now, 8) >= 8) report(k, now); }       // a shorter one is only a part
         }
     }
 }

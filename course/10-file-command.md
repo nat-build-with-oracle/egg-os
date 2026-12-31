@@ -51,15 +51,23 @@ Loop 2 File system · [← 9 FAT32](09-fat32.md) · [สารบัญ](README.
 
 ## บทเรียน
 
+เปิดไฟล์เหล่านี้ใน `programs/` ไว้ข้าง ๆ: `fat.h`, `10-files.c`, `shell.h`
+
 ### OS v2
 
-shell เดิมจากบทที่ 7 ตารางคำสั่งยาวขึ้น 3 แถว: `ls`, `cat`, `write` ลอง `just screen 10` แล้วพิมพ์ `write note.txt hello` ตามด้วย `cat note.txt` หยุดโปรแกรม เปิดใหม่ แล้ว `cat note.txt` อีกครั้ง ข้อความยังอยู่
+shell เดิมจากบทที่ 7 ตารางคำสั่งยาวขึ้น 3 แถว: `ls`, `cat`, `write` ลองในเครื่องจำลอง: `just screen 10` แล้วพิมพ์ `write note.txt hello` ตามด้วย `cat note.txt` หยุดโปรแกรม เปิดใหม่ แล้ว `cat note.txt` อีกครั้ง ข้อความยังอยู่
 
 ### ls และ cat
 
-`look` เดินผ่านทุก entry ใน directory แล้วเรียก function ที่เราส่งให้ `ls` ส่ง `show` ซึ่งพิมพ์แล้วบอกให้ไปต่อ `find` ส่ง `named` ซึ่งหยุดเมื่อชื่อตรง โค้ดเดินจึงมีที่เดียว
+`look` ใน `fat.h` เดินผ่านทุกช่อง entry ใน root directory รวมช่องว่างและไฟล์ที่ลบแล้ว และเรียก function ที่เราส่งให้กับทุกช่อง
 
-`cat` อ่านทั้งไฟล์ลง buffer 64 KB แล้วเติม 0 ปิดท้ายเพื่อให้ `print` รู้ว่าจบ ไฟล์ตั้งแต่ 64 KB ขึ้นไปถูกปฏิเสธก่อนอ่าน
+```c
+if (wanted((struct entry *)(shelf + i), name)) return (struct entry *)(shelf + i);
+```
+
+function ตอบ 1 เพื่อหยุด `look` จะคืน entry นั้น ตอบ 0 เพื่อไปต่อ `ls` ส่ง `show` ซึ่งพิมพ์แล้วบอกให้ไปต่อ `find` ส่ง `named` ซึ่งหยุดเมื่อชื่อตรง โค้ดเดินจึงมีที่เดียว
+
+`cat` อ่านทั้งไฟล์ลง buffer 64 KB แล้วเติม 0 ปิดท้ายเพื่อให้ `print` รู้ว่าจบ ไฟล์ตั้งแต่ 64 KB ขึ้นไปถูกปฏิเสธก่อนอ่าน โดยตอบ `no such file` เหมือนไม่มีไฟล์
 
 ### write ต้องเรียงลำดับ
 
@@ -75,7 +83,7 @@ FAT มีสองชุด `join` เขียนให้ตรงกัน�
 
 ### ใครเป็นคนตัดสินว่าถูก
 
-kernel เขียนเองและอ่านเองได้ไม่ได้พิสูจน์อะไรมาก ถ้าเข้าใจ FAT32 ผิด ก็ผิดเหมือนกันทั้งสองทาง `just prove 10` จึงให้คอมพิวเตอร์เปิดการ์ดเดียวกัน อ่านไฟล์ และรัน fsck (โปรแกรมตรวจ file system) ผลต้องเป็น clean
+kernel เขียนเองและอ่านเองได้ไม่ได้พิสูจน์อะไรมาก ถ้าเข้าใจ FAT32 ผิด ก็ผิดเหมือนกันทั้งสองทาง `just prove 10` จึงให้คอมพิวเตอร์เปิดการ์ดเดียวกัน อ่านไฟล์ และรัน fsck (โปรแกรมตรวจ file system) ผลในเครื่องจำลองต้องเป็น clean
 
 ### ลองแก้ดู
 
@@ -86,7 +94,7 @@ kernel เขียนเองและอ่านเองได้ไม่�
 +    // sd_write(at, shelf);                         // 2: the entry, at the end. From here on the new text counts
 ```
 
-`write note.txt hello` ยังตอบ `written` แต่ `cat note.txt` ตอบ `no such file` ข้อความถูกเขียนลงการ์ดแล้ว แต่ไม่มี entry ชี้ไปหา จึงไม่มีใครหาเจอ ลองกับการ์ดจำลองเท่านั้น
+ในเครื่องจำลอง `write note.txt hello` ยังตอบ `written` แต่ `cat note.txt` ตอบ `no such file` ข้อความถูกเขียนลงการ์ดแล้ว แต่ไม่มี entry ชี้ไปหา จึงไม่มีใครหาเจอ ลองกับการ์ดจำลองเท่านั้น
 
 ### คำถาม
 
@@ -128,7 +136,7 @@ print(text);
 
 ### 10.3 write
 
-[programs/fat.h:76](../programs/fat.h#L76)
+[programs/fat.h:93](../programs/fat.h#L93)
 
 ```c
 do if (++c > disk.last) return 0; while (next(c));

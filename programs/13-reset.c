@@ -24,7 +24,7 @@ void main(void) {
         else if (c == 'r') { say("restart\n"); restart(); }
         else if (c == 'f') {                        // forget first, read it back, and only then restart
             remember(0); note[0] = '?'; sd_read(NOTE, note);
-            if (note[0]) { say("the card still has it\n"); continue; }
+            if (sd_bad || note[0]) { say("the card still has it\n"); continue; }
             say("factory reset\n"); restart();
         } else say("?\n");
     }

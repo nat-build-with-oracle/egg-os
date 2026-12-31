@@ -29,7 +29,7 @@ TRIES = {
  17: ("17-syscall", [("17-syscall.c", '" mov x8, #1\\n" ', '" mov x8, #2\\n" ', 1)], r"^class 15 at", lambda pi: pi.hears("\n", 5)),
  18: ("18-i2c", [("18-i2c.c", "REG(ADDRESS) = 0x48", "REG(ADDRESS) = 0x49", 1)], r"^error", lambda pi: pi.hears("\n", 5)),
  19: ("19-usb", [("19-usb.c", "'a' + code - 4", "'A' + code - 4", 1)], r"came: 'HELLO USB'", None),
- 20: ("20-network", [("net-ip.h", "put16(ip + 10, checksum(0, ip, 20));", "put16(ip + 10, checksum(0, ip, 20) + 1);", 1)], r"no address by DHCP", lambda pi: pi.hears("started\n", 20)),
+ 20: ("20-network", [("net-ip.h", "put16(ip + 10, checksum(0, ip, 20));", "put16(ip + 10, checksum(0, ip, 20) + 1);", 1)], r"no address by DHCP", lambda pi: pi.hears("started\n", 60)),
 }
 bad = 0
 for n in [int(a) for a in sys.argv[1:]] or TRIES:

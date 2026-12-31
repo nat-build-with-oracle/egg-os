@@ -26,7 +26,7 @@ static int good(u32 c) { return c >= 2 && c <= disk.last; }
 static void set(u32 cluster, u32 to) {              // its entry, in every copy of the FAT
     static int told;
     if (!told) {                                    // first of all: nobody knows any more how many clusters are free
-        u8 *info = block(disk.first + 1);
+        u8 *info = block(disk.info);                // 0: there is none, and block 0 does not begin so
         if (four(info) == 0x41615252) { fill(info + 488, 0xFF, 8); keep(); }
         told = 1;
     }
@@ -34,12 +34,26 @@ static void set(u32 cluster, u32 to) {              // its entry, in every copy 
     *e = (*e & 0xF0000000) | to;                    // the top 4 bits are not ours
     for (u32 k = 0; k < disk.fats; k++) sd_write(held + k * disk.length, part);
 }
+// PROPERLY, bit 27 of entry 1, says: the card was put away properly. mv takes it away while a file has two names, and a computer
+// does the same as long as it uses the card. If it was already gone when we came, two names may share one chain:
+// then no cluster is given back before a computer has checked the card. Nothing is lost by that, only room
+static int doubt(void) {
+    static int known, is;
+    if (!known) known = 1, is = !(next(1) & PROPERLY);
+    return is;
+}
+static void in_order(int yes) { if (!doubt()) set(1, yes ? next(1) | PROPERLY : next(1) & ~PROPERLY); }
+
 static u32 take(void) {                             // a free cluster, marked as the end of a chain; 0: the card is full
-    for (u32 c = 2; c <= disk.last; c++)
+    static u32 c = 1;                               // the last one that was taken: the search goes on behind it, once around the card
+    for (u32 n = 2; n <= disk.last; n++) {
+        c = good(c + 1) ? c + 1 : 2;
         if (!next(c)) { set(c, 0x0FFFFFFF); return c; }
+    }
     return 0;
 }
 static void give_back(u32 c) {                      // the whole chain. A circle ends too: it comes to a cluster that is 0 by now
+    if (doubt()) return;
     while (good(c) && c != disk.root) {
         u32 n = next(c);
         if (!n) break;
@@ -360,6 +374,8 @@ static const char *load(const char *path, u8 *into, u32 limit, u32 *size) {
     struct chain c;
     if (left > limit) return "too big";
     *size = left;
+    for (begin(&c, cluster_of(&from.it.e)); c.now; follow(&c)) {}            // the whole chain first: a circle is seen before a byte is believed
+    if (c.broken) return "broken chain";
     for (begin(&c, cluster_of(&from.it.e)); c.now && left; follow(&c))
         for (u32 k = 0; k < disk.per && left; k++) {
             u32 n = left < 512 ? left : 512;
@@ -439,7 +455,7 @@ static const char *take_away(const char *path, int a_directory) {           // r
     give_back(first);                               // then its clusters: a cut in between loses no file
     return 0;
 }
-// the new name is written before the old one goes. A power cut in between leaves both names for the same clusters
+// the new name is written before the old one goes. A power cut in between leaves both names for the same clusters, and in_order(0)
 static const char *move(const char *old, const char *new_) {
     const char *wrong = resolve(old, &from);
     if (wrong) return wrong;
@@ -461,11 +477,13 @@ static const char *move(const char *old, const char *new_) {
         if (under_us(&from)) return "we are in it";
         for (u32 i = 0; i <= to.depth; i++) if (to.trail[i] == first) return "into itself";
     }
-    if ((wrong = add(dir, name, from.it.e.kind, first, from.it.e.size))) return wrong;
+    in_order(0);
+    if ((wrong = add(dir, name, from.it.e.kind, first, from.it.e.size))) { in_order(1); return wrong; }
     if (is && good(first)) {                        // its ".." has to say where it is now
         struct entry *e = (struct entry *)block(place(first)) + 1;
         if (e->name[0] == '.' && e->name[1] == '.') { describe(e, e->kind, dir == disk.root ? 0 : dir, 0); keep(); }
     }
     erase(&from.it);
+    in_order(1);
     return 0;
 }

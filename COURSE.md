@@ -257,7 +257,7 @@ Register ของอุปกรณ์อยู่ที่ address คงท�
 **Overview**
 
 Bus คือสายสัญญาณกับข้อกำหนดการรับส่งข้อมูลระหว่างอุปกรณ์  
-บทนี้ดูภาพรวมของทุก bus แล้วใช้งานจริงเฉพาะ UART รายละเอียดที่เหลืออยู่ใน Loop 5
+บทนี้ใช้งานจริงเฉพาะ UART ส่วน SD อยู่ในบทที่ 8, I2C กับ SPI บทที่ 18 และ USB บทที่ 19
 
 - [ ] 3.1 Memory-mapped I/O: CPU เข้าถึงอุปกรณ์ผ่าน address
 - [ ] 3.2 ชนิดของ bus: UART, I2C, SPI, SD, USB
@@ -388,17 +388,17 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
 **Code**
 
-- 4.1 [screen.h:24](programs/screen.h#L24)
+- 4.1 [screen.h:26](programs/screen.h#L26)
 
   ```
-  while (REG(MAILBOX + 0x18) & 0x80000000) {}
-  REG(MAILBOX + 0x20) = (u32)(u64)ask | 8;
-  while (REG(MAILBOX + 0x18) & 0x40000000) {}
+  REG(MAILBOX + 0x20) = mine;
+  while (answer != mine && micros() - begin < 1000000)
+    if (!(REG(MAILBOX + 0x18) & 0x40000000)) answer = REG(MAILBOX);
   ```
 
-  รอจน mailbox ไม่เต็ม แล้วเขียน address ของ `ask` 4 bit ล่างว่างเพราะ align 16 byte จึงใช้ใส่ channel `8` firmware เขียนคำตอบกลับลงใน `ask`
+  `mine` คือ address ของคำขอรวมกับ channel 8 ซึ่งใช้ 4 bit ล่างที่ว่างเพราะ align 16 byte เขียนที่ `MAILBOX + 0x20` แล้วรอ `answer` ที่เป็นของเรา ไม่เกิน 1 วินาที firmware เขียนคำตอบลงในคำขอเดิม
 
-- 4.2 [screen.h:28](programs/screen.h#L28)
+- 4.2 [screen.h:29](programs/screen.h#L29)
 
   ```
   base = ask[23] & 0x3FFFFFFF;
@@ -492,7 +492,7 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
   95 ตัวอักษร ตัวละ 8 byte 1 byte คือ 1 แถว bit 0 คือ pixel ซ้ายสุด: `0x33` คือ 2 เส้นตั้งของ H และ `0x3F` คือเส้นขวาง
 
-- 5.2 [screen.h:34](programs/screen.h#L34)
+- 5.2 [screen.h:39](programs/screen.h#L39)
 
   ```
   const u8 *glyph = font[c - ' '];
@@ -505,7 +505,7 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
   `glyph[y] >> x & 1` คือ bit ของ pixel นั้น: 1 เขียนสีตัวอักษร `INK` 0 เขียนสีพื้น `GROUND` ครบ 64 pixel ได้ 1 ตัวอักษร
 
-- 5.3 [screen.h:47](programs/screen.h#L47)
+- 5.3 [screen.h:52](programs/screen.h#L52)
 
   ```
   if (c == '\n' || column == COLUMNS) { column = 0; row++; }
@@ -515,7 +515,7 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
   `column` กับ `row` คือตำแหน่ง cursor วาดแล้ว `column++` เจอ '\n' หรือครบ 80 ตัวอักษร จึงไป column 0 ของแถวถัดไป
 
-- 5.4 [screen.h:40](programs/screen.h#L40)
+- 5.4 [screen.h:45](programs/screen.h#L45)
 
   ```
   u64 end = base + (HEIGHT - 8) * pitch;
@@ -536,11 +536,12 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 **Overview**
 
 Loop 1 ใช้ keyboard ของคอมพิวเตอร์ ส่งตัวอักษรเข้าบอร์ดทาง UART  
-USB keyboard อยู่ในบทที่ 19 เพราะต้องมี interrupt และ USB driver ก่อน
+`06-keyboard.S` ทำข้อ 6.1 ถึง 6.3 และส่งตัวอักษรกลับทาง UART ส่วนจอกับ line buffer อยู่ใน `07-shell.c`  
+USB keyboard อยู่ในบทที่ 19 เพราะต้องมี USB driver ก่อน
 
 - [ ] 6.1 UART RX: ตัวอักษรเข้าทาง GPIO 15 แล้วเก็บใน RX FIFO
 - [ ] 6.2 Polling: ตรวจ RXFE จนมีข้อมูล แล้วอ่าน DR
-- [ ] 6.3 Echo: print ตัวอักษรที่รับได้บนจอ
+- [ ] 6.3 Echo: ส่งตัวอักษรที่รับได้กลับไปให้คนพิมพ์เห็น
 - [ ] 6.4 Line buffer: เก็บทั้งบรรทัด, backspace, Enter
 
 **Technical**
@@ -619,8 +620,8 @@ USB keyboard อยู่ในบทที่ 19 เพราะต้องม
 
 **To do**
 
-- [ ] พิมพ์บน keyboard แล้วเห็นตัวอักษรบนจอ
-- [ ] แก้ข้อความด้วย backspace ได้
+- [ ] `just run 6` พิมพ์บน keyboard แล้วเห็นตัวอักษรใน terminal
+- [ ] `just screen 7` แก้ข้อความด้วย backspace ได้
 
 ### บทที่ 7 Shell
 
@@ -785,7 +786,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
 **Code**
 
-- 8.1 [sd.h:34](programs/sd.h#L34)
+- 8.1 [sd.h:53](programs/sd.h#L53)
 
   ```
   command(0x00000000, 0);
@@ -796,32 +797,32 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
   } while (!(r >> 31));
   …
   r = command(0x03020000, 0) & 0xFFFF0000;
-  command(0x07030000, r);
+  rca = r; command(0x07030000, r);
   ```
 
   byte บนสุดคือหมายเลข command: `0x08020000` คือ CMD8 `0x29020000` คือ ACMD41 วนจน bit 31 ของคำตอบเป็น 1 คือ card พร้อม แล้ว CMD3 ให้ RCA และ CMD7 เลือก card
 
-- 8.2 [sd.h:50](programs/sd.h#L50)
+- 8.2 [sd.h:68](programs/sd.h#L68)
 
   ```
-  BLOCKS = 1 << 16 | 512;
   command(0x11220010, block * unit);
-  while (!(INTERRUPT & 0x20)) {}
+  if (!comes(0x20)) return 0;
   for (int i = 0; i < 128; i++) w[i] = DATA;
+  return comes(2);
   ```
 
-  `0x11220010` คือ CMD17 argument คือ block ที่ต้องการ รอจน controller แจ้งว่าข้อมูลมาแล้ว (`0x20`) แล้วอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte
+  `0x11220010` คือ CMD17 argument คือ block ที่ต้องการ `comes` รอ bit ที่บอก ไม่เกิน 1 วินาที และตอบ 0 ถ้าเกิด error `0x20` คือข้อมูลมาแล้ว จากนั้นอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte `comes(2)` คือรับครบและ checksum ถูก
 
-- 8.3 [sd.h:59](programs/sd.h#L59)
+- 8.3 [sd.h:75](programs/sd.h#L75)
 
   ```
   command(0x18220000, block * unit);
-  while (!(INTERRUPT & 0x10)) {}
+  if (!comes(0x10)) return 0;
   for (int i = 0; i < 128; i++) DATA = w[i];
-  while (!(INTERRUPT & 2)) {}
+  if (!comes(2)) return 0;
   ```
 
-  `0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `INTERRUPT & 2` คือ card เก็บข้อมูลเสร็จแล้ว
+  `0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `comes(2)` คือ card ไม่ยุ่งแล้ว จากนั้นโค้ดถามสถานะด้วย CMD13 ว่าเก็บได้จริงไหม
 
 **To do**
 
@@ -875,7 +876,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 - 9.1 [fat.h:12](programs/fat.h#L12)
 
   ```
-  sd_read(0, shelf);
+  sd_read(at = 0, shelf);
   disk.first = four(shelf + 446 + 8);
   if (two(shelf + 510) != 0xAA55 || !disk.first) return 0;
   ```
@@ -904,7 +905,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
   โครงนี้ยาว 32 byte เท่ากับ 1 entry จึงใช้อ่านข้อมูลใน block ได้โดยตรง `name` คือชื่อ 8 + 3 ตัวอักษร `high` กับ `low` รวมกันเป็น cluster แรก `size` คือขนาดเป็น byte
 
-- 9.4 [fat.h:29](programs/fat.h#L29)
+- 9.4 [fat.h:31](programs/fat.h#L31)
 
   ```
   u32 block = disk.fat + cluster / 128;
@@ -989,7 +990,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
   `find` แปลง note.txt เป็น NOTE TXT แล้วหา entry `file_read` อ่านตาม cluster chain จนครบ `e->size` byte จากนั้น `print` ทั้งไฟล์
 
-- 10.3 [fat.h:76](programs/fat.h#L76)
+- 10.3 [fat.h:93](programs/fat.h#L93)
 
   ```
   do if (++c > disk.last) return 0; while (next(c));
@@ -1075,7 +1076,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:356](programs/pi.py#L356)
+- 11.1 [pi.py:701](programs/pi.py#L701)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
@@ -1298,7 +1299,7 @@ Bootloader คือโปรแกรมที่วาง kernel ลง RAM �
  │ 15   Scheduler             หลาย task สลับกันทำงาน
  │        │                     context switch, round-robin
  │        ▼
- │ 16   Memory management     แต่ละ task มี memory ของตัวเอง
+ │ 16   Memory management     แปลง address ผ่าน page table
  │        │                     page table, MMU, cache
  │        ▼
  │ 17   System call           โปรแกรมขอให้ kernel ทำงานแทน
@@ -1345,7 +1346,7 @@ Interrupt ให้ hardware แจ้ง CPU เอง kernel จึงไม�
   │     save registers                kernel loop หยุดชั่วคราว
   │           │
   │           ▼
-  │        handler                    tick + 1 หรือเก็บตัวอักษร
+  │        handler                    tick + 1 หรือส่งตัวอักษรกลับ
   │           │
   │           ▼
   │     restore, eret                 กลับไปทำต่อที่จุดเดิม
@@ -1419,7 +1420,7 @@ Interrupt ให้ hardware แจ้ง CPU เอง kernel จึงไม�
 
 Scheduler แบ่งเวลา CPU ให้หลาย task
 
-- [ ] 15.1 Task: stack, register และ state
+- [ ] 15.1 Task: stack และ register
 - [ ] 15.2 Context switch: เก็บและคืน register
 - [ ] 15.3 Preemption: round-robin จาก timer IRQ
 
@@ -1428,8 +1429,8 @@ Scheduler แบ่งเวลา CPU ให้หลาย task
 ```
      task A         task B
      running         ready        15.1 Task
-        │                             แต่ละ task มี stack, register
-        │                             และ state ของตัวเอง
+        │                             แต่ละ task มี stack
+        │                             และ register ของตัวเอง
         ▼
     timer IRQ                     15.3 Preemption
         │                             ครบเวลาแล้วหยุด task ที่ทำงานอยู่
@@ -1506,7 +1507,7 @@ Scheduler แบ่งเวลา CPU ให้หลาย task
 
 **Overview**
 
-Page table กำหนดว่าแต่ละ task ใช้ memory ส่วนใดได้
+Page table กำหนดว่า virtual address ไปที่ physical address ใด และใครใช้ได้
 
 - [ ] 16.1 Page allocator: จัดสรร page ขนาด 4 KB
 - [ ] 16.2 Page table: แปลง virtual address เป็น physical address
@@ -1612,7 +1613,7 @@ User program ทำงานที่ EL0 และขอให้ kernel ทำ
       kernel    data abort        17.3 Isolation
        EL1          │                 memory ของ kernel เปิดเฉพาะ EL1
         │           ▼
-        │ eret   end task             kernel จบ task นั้น OS ทำงานต่อ
+        │ eret   stop                 kernel รายงานแล้วหยุด
         ▼
      x0 = 0                           กลับไป EL0 ทำคำสั่งถัดไป
 ```
@@ -1712,6 +1713,9 @@ User program ทำงานที่ EL0 และขอให้ kernel ทำ
          register 0                   เลือกค่าที่จะอ่าน
               │
               ▼
+        STOP, START                   จบการเขียน แล้วเริ่มการอ่าน
+              │
+              ▼
       address 0x48, R
               │
               ▼
@@ -1806,7 +1810,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
   ┌──────────►│
   │           ▼
   │      interrupt IN             19.3 HID
-  │           │                       ถามตามรอบเวลาที่อุปกรณ์กำหนด
+  │           │                       ถามทุก 10 ms
   │           ▼
   │     report 8 byte                 byte 0 = Shift, Ctrl, Alt
   │           │                       byte 2-7 = key ที่กดอยู่
@@ -1817,7 +1821,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Code**
 
-- 19.1 [19-usb.c:37](programs/19-usb.c#L37)
+- 19.1 [19-usb.c:39](programs/19-usb.c#L39)
 
   ```
   REG(CONFIG) |= 1 << 29; rest(50000);
@@ -1831,7 +1835,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   `1 << 29` ให้ DWC2 เป็นฝั่ง host `1 << 5` ให้อ่านเขียน RAM เอง (DMA) รอ bit 0 ของ PORT คือมีอุปกรณ์เสียบ แล้วสั่ง port reset ด้วย `1 << 8` นาน 50 ms อุปกรณ์จะตอบที่ address 0
 
-- 19.2 [19-usb.c:55](programs/19-usb.c#L55)
+- 19.2 [19-usb.c:57](programs/19-usb.c#L57)
 
   ```
   control(0x80, 6, 0x100, d, 8);
@@ -1845,7 +1849,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   ค่าที่สองคือ request: 6 คือ GET_DESCRIPTOR `0x100` ถามอุปกรณ์ `0x200` ถาม configuration, 5 คือ SET_ADDRESS, 9 คือ SET_CONFIGURATION หลังจากนี้อุปกรณ์จึงเริ่มทำงาน
 
-- 19.3 [19-usb.c:73](programs/19-usb.c#L73)
+- 19.3 [19-usb.c:75](programs/19-usb.c#L75)
 
   ```
   if (!transfer(1, 1, pid, now, 8)) continue;
@@ -1906,7 +1910,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Code**
 
-- 20.1 [net-usb.h:62](programs/net-usb.h#L62)
+- 20.1 [net-usb.h:112](programs/net-usb.h#L112)
 
   ```
   if (p[5] == 2 && p[6] == 6) ecm = 1;
@@ -1916,7 +1920,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   class 2 subclass 6 คือ ECM `p[2] & 0x80` คือ bit ที่บอกทิศของ endpoint ได้ bulk endpoint หนึ่งคู่: `in` รับ frame `out` ส่ง frame
 
-- 20.2 [net-tcp.h:44](programs/net-tcp.h#L44)
+- 20.2 [net-tcp.h:48](programs/net-tcp.h#L48)
 
   ```
   u32 n = p.n - header, skip = wanted - number;
@@ -1925,7 +1929,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   `number` คือเลขของ byte แรกใน segment `skip` คือส่วนที่เรามีแล้ว ถ้ามากกว่า `n` แปลว่าไม่ใช่อันถัดไป: มีของหายอยู่ข้างหน้า หรือเป็นของเก่า
 
-- 20.3 [20-network.c:138](programs/20-network.c#L138)
+- 20.3 [20-network.c:142](programs/20-network.c#L142)
 
   ```
   u32 sum = crc32(body, size);

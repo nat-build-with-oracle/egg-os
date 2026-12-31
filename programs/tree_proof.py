@@ -180,6 +180,8 @@ def card_two(base, card):
                      ("cat hello.txt", "hello from outside")], wrong)
     return wrong, "a circle, a cut chain and a directory that leads into itself end with 'broken chain'; 0x05 is not taken for deleted"
 
+def end_clean(card):
+    with open(card, "rb") as f: return bool(Fat(f).table[7] & 8)
 def card_three(base, card):
     pc.make_card(card, {"KEEP.TXT": b"never touched\n"})
     start = {"over.txt": pc.LONG, "a file that will be removed.txt": b"to be removed\n", "old name of a long file.txt": b"moved\n", "Folder/inside.txt": b"inside\n"}
@@ -202,6 +204,7 @@ def card_three(base, card):
     may.update({f"fresh/{x}": {b"new\n"} for x in n}); may.update({"Other/Folder": {None}, "Other/Folder/inside.txt": {b"inside\n"}})
     one_of = [["KEEP.TXT"], ["over.txt"], ["old name of a long file.txt", "the new name of that file.txt"], ["Folder/inside.txt", "Other/Folder/inside.txt"]]
     writes = 0; between = 0                                 # between: moments when ".." of the moved directory is not yet right
+    two = card + ".two"; have_two = False                   # the card at the moment when the file that is moved has both names
     with open(log, "rb") as entries, open(original, "r+b") as f:
         sector = le(entries.read(512)[24:28]); entries.seek(sector)
         while True:
@@ -217,13 +220,27 @@ def card_three(base, card):
                 for k, v in now.items():
                     assert k in may and v in may[k], f"{k[:40]!r} is half made"
                 for group in one_of: assert any(k in now for k in group), f"{group[0]!r} is lost"
+                both = any(len(g) == 2 and all(k in now for k in g) for g in one_of)
+                assert not both or not reader.table[7] & 8, "two names for one chain, and the card does not say that it was not put away"       # bit 27 of entry 1
+                if both and not have_two and one_of[2][0] in now and one_of[2][1] in now:
+                    have_two = True; f.flush()
+                    if pc.MAC: subprocess.run(["cp", "-c", original, two], check=True)
+                    else: shutil.copyfile(original, two)
             except AssertionError as e:
                 wrong.append(f"power cut after write {writes}: {e}"); break
     with open(card, "rb") as a: end = Fat(a).tree()
     if "Other/Folder/inside.txt" not in end or "old name of a long file.txt" in end or end.get("over.txt") != b"the new text\n": wrong.append("the last state is not what was asked")
+    if not end_clean(card): wrong.append("the card does not say that it was put away properly")
+    if not have_two: wrong.append("no moment with two names was seen")
+    else:                                                   # power on again: the old name is removed, another file is written, and the new name still shows its own text
+        with connect("10-tree", base, two) as pi:
+            session(pi, [('rm "old name of a long file.txt"', "removed"), *((f"write other{i}.txt another text", "written") for i in range(3)), ('cat "the new name of that file.txt"', "moved")], wrong)
+        for name, warned in ((two, True), (card, False)):
+            with pc.Pi("10-tree", base, name) as pi:
+                if ("not put away properly" in pi.hears("> ", 30)) != warned: wrong.append(f"the warning at the start: {'missing' if warned else 'without a reason'}")
     if between > 2: wrong.append(f"'..' of the moved directory was wrong after {between} writes")
     if writes < 40: wrong.append(f"only {writes} writes logged")
-    return wrong, f"power cut after each of {writes} writes: no old file lost or half made (mv of a directory: '..' lags for {between} of them)"
+    return wrong, f"power cut after each of {writes} writes: no old file lost or half made (mv of a directory: '..' lags for {between} of them); cut in the middle of mv: the kernel warns, and rm of one name leaves the text of the other"
 
 def proof(pi_py, pi):
     global pc

@@ -13,7 +13,7 @@ static void glyph(u8 c) {                           // the font has ASCII only: 
 static void show_byte(u8 c) { put(c); glyph(c); }   // what we answer goes to the serial line too, where Thai stays Thai
 static void show(const char *s) { while (*s) show_byte(*s++); }
 static void show_number(u32 n) { if (n > 9) show_number(n / 10); show_byte('0' + n % 10); }
-static void answer(const char *wrong, const char *done) { show(wrong ? wrong : done); show("\n"); }
+static void answer(const char *wrong, const char *done) { show(sd_bad ? "not done" : wrong ? wrong : done); show("\n"); }
 
 static char *word(char **rest) {                    // the next argument. "in quotes" if it has a space
     char *s = *rest, end = ' ';
@@ -101,7 +101,11 @@ void main(void) {
     static char line[PATH];                         // a name of 255 letters is longer than a row of the screen
     uart_on(); screen_on(); sd_on();
     print("tree\n");
-    if (!fat_on()) print("no FAT32 card\n");
+    if (!fat_on()) show(sd_bad ? "no card, or it does not answer\n" : "no FAT32 card\n");
+    else if (doubt()) show("this card was not put away properly: let a computer check it (fsck). Until then rm gives back no room\n");
     commands = table;
-    for (;;) { show("> "); read_bytes(line, sizeof line); run(line); }
+    for (;;) {
+        show("> "); read_bytes(line, sizeof line); run(line);
+        if (sd_bad) show("the card does not answer: nothing is written any more\n");
+    }
 }

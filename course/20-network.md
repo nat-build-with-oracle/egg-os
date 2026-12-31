@@ -50,6 +50,8 @@ Loop 5 Bus และอุปกรณ์ · [← 19 USB](19-usb.md) · [สา�
 
 ## บทเรียน
 
+ไฟล์ที่ควรเปิดข้างบทนี้ อยู่ใน `programs/` คือ `20-network.c`, `net-usb.h`, `net-ip.h`, `net-tcp.h`, `boot.h`
+
 ### เปลี่ยน kernel โดยไม่ถอดการ์ด
 
 บทที่ 13 เลือก kernel จาก SD card ได้ แต่จะใส่ตัวใหม่ลงการ์ด ต้องถอดการ์ดออกมา บทนี้ให้บอร์ดขอ kernel จากคอมพิวเตอร์ผ่านสาย LAN แทน `20-network.c` ทำ 5 ขั้น
@@ -59,6 +61,13 @@ Loop 5 Bus และอุปกรณ์ · [← 19 USB](19-usb.md) · [สา�
 3. `GET` ไฟล์ด้วย HTTP
 4. ตรวจความยาวและ CRC-32
 5. copy ไป 0x80000 แล้ว `jump`
+
+คำที่ใช้ในบทนี้
+
+- **IP address** เลขประจำเครื่องใน network, **MAC address** เลขประจำตัว adapter
+- **DHCP** บริการแจก IP address
+- **HTTP** วิธีขอไฟล์จาก server
+- **frame** ข้อมูลหนึ่งก้อนบนสาย Ethernet
 
 โปรแกรมต้องย้ายตัวเองไป 0x1000000 ก่อน เหมือนบทที่ 13 เพราะ kernel ใหม่จะมาวางที่ 0x80000
 
@@ -78,7 +87,7 @@ Raspberry Pi 3 A+ ไม่มีช่อง LAN เราจึงเสีย
 ```
 
 - **Ethernet** ส่งถึงเครื่องในสายเดียวกันด้วย MAC address
-- **ARP** ถามว่า IP นี้คือ MAC อะไร
+- **ARP** ถามว่า IP นี้คือ MAC อะไร อยู่ใน Ethernet โดยตรง ไม่มี IPv4 กับ TCP หรือ UDP
 - **IPv4** ส่งด้วย IP address มี checksum ของ header
 - **UDP** ส่งแล้วจบ DHCP ใช้
 - **TCP** นับทุก byte ของที่หายจึงถูกส่งใหม่ HTTP ใช้
@@ -87,14 +96,16 @@ Raspberry Pi 3 A+ ไม่มีช่อง LAN เราจึงเสีย
 
 ### DHCP
 
-เรายังไม่มี IP จึงส่งถึงทุกคน (255.255.255.255) ว่า DISCOVER server ตอบ OFFER เราตอบ REQUEST server ยืนยันด้วย ACK ได้ IP และ router และถ้า server ระบุชื่อ boot file เป็น `http://address:port/path` เราใช้อันนั้น ถ้าไม่ระบุ เราขอ `/kernel.img` จาก router ที่ port 8000
+เรายังไม่มี IP จึงส่งถึงทุกคน (255.255.255.255) ว่า DISCOVER server ตอบ OFFER เราตอบ REQUEST server ยืนยันด้วย ACK ได้ IP และ router และถ้า server ระบุชื่อ boot file เป็น `http://address:port/path` เราใช้อันนั้น ถ้าไม่ระบุ เราขอ `/kernel.img` จาก router ที่ port 8000 ถ้าระบุชื่อที่ไม่ใช่รูปแบบนี้ โปรแกรมหยุด server ตอบ NAK ได้ด้วย คือไม่ให้ IP นั้น เราเริ่ม DISCOVER ใหม่
 
 ### TCP แบบเล็ก
 
-TCP ให้เลขกับทุก byte เราจำเลขของ byte ถัดไปที่ต้องการ (`wanted`)
+TCP ให้เลขกับทุก byte การเชื่อมเริ่มด้วย SYN, SYN+ACK, ACK และจบด้วย FIN เราจำเลขของ byte ถัดไปที่ต้องการ (`wanted`)
+
+ข้อมูลหนึ่งก้อนที่ TCP ส่ง เรียกว่า segment
 
 - segment ที่ตรงเลข: เก็บ แล้วตอบ ACK ด้วยเลขใหม่
-- segment ที่มาก่อนเวลา: เก็บไว้ในที่ของมัน แล้วตอบเลขเดิม server เห็นเลขซ้ำก็รู้ว่าต้องส่งใหม่
+- segment ที่มาก่อนเวลา: เก็บไว้ในที่ของมันถ้าต่อกับก้อนที่เก็บอยู่ได้ (เก็บได้ก้อนเดียว) แล้วตอบเลขเดิม เมื่อ server ได้ ACK เลขเดิมซ้ำ 3 ครั้ง จะส่งใหม่เลย (fast retransmit) ถ้าซ้ำไม่ถึง server ส่งใหม่เมื่อหมดเวลารอ
 - เงียบ 1 วินาที: พูดอันล่าสุดซ้ำ ครบ 10 ครั้งจึงเลิก
 
 การทดสอบใช้ Python คั่นกลางสาย ทำให้ frame หาย สลับลำดับ เสีย 1 bit และโกหกความยาว โปรแกรมยังได้ไฟล์ครบ
@@ -120,6 +131,10 @@ Hello
 
 `Hello` มาจาก kernel ที่โหลดมา ใน network จำลองของ QEMU ตัวคอมพิวเตอร์ของเราคือ 10.0.2.2
 
+อยากเห็นว่า kernel ที่โหลดมาเป็นตัวใหม่จริง แก้ข้อความ `Hello` ใน `programs/03-uart.S` แล้ว `just run 20` อีกครั้ง
+
+server ของ `just run 20` แจกแต่ `03-uart` ถ้าจะใช้ server ของตัวเอง ต้องต่อ CRC-32 ท้ายไฟล์ก่อน (คำสั่งอยู่ในบทที่ 13) และ kernel นั้นต้อง link ไว้ที่ 0x80000 เมื่อ DHCP ไม่ระบุ boot file ไฟล์ต้องชื่อ `kernel.img` อยู่ที่ router port 8000
+
 ### ลองแก้ดู
 
 ใน `programs/net-ip.h` ทำให้ checksum ของ IP header ผิดไป 1
@@ -129,13 +144,16 @@ Hello
 +    put16(ip + 10, checksum(0, ip, 20) + 1);
 ```
 
-`just run 20` ได้ `no address by DHCP` เราส่ง DISCOVER ครบทุกครั้ง แต่ฝั่งรับเห็น checksum ผิดจึงทิ้งเงียบ ๆ ไม่มีใครบอกว่าผิด ใน network อาการของ packet ที่เสียคือความเงียบ
+`just run 20` รอได้ถึงหนึ่งนาที แล้วได้ `no address by DHCP` (ในเครื่องจำลอง) เราส่ง DISCOVER ครบทุกครั้ง แต่ฝั่งรับเห็น checksum ผิดจึงทิ้งเงียบ ๆ ไม่มีใครบอกว่าผิด ใน network อาการของ packet ที่เสียคือความเงียบ
+
+ลองเสร็จแล้วเอา `+ 1` ออก
 
 ### ยังไม่ครบ
 
 - เห็นในเครื่องจำลองเท่านั้น ยังไม่ได้ลองบนบอร์ดจริง
-- adapter ที่หาซื้อได้ส่วนมากใช้ chip ของ ASIX หรือ Realtek ซึ่งต้องมี driver ของ chip นั้นเอง โปรแกรมนี้รู้จักแค่ CDC-ECM
+- adapter ที่หาซื้อได้ส่วนมากใช้ chip ของ ASIX หรือ Realtek โปรแกรมนี้รู้จักแค่ CDC-ECM ตามเอกสาร RTL8152 และ RTL8153 มี configuration นี้ให้เลือกด้วย ส่วน AX88179 รุ่นแรกไม่มีและต้องมี driver ของตัวเอง ยังไม่ได้ลองกับ adapter จริง
 - adapter จำลองเป็น full speed (packet 64 byte) ของจริงเป็น high speed และเมื่อต่อผ่าน hub (Raspberry Pi 3 B, 3 B+) ต้องมีโค้ดของ hub ก่อน
+- `net-usb.h` ไม่ได้ขอ firmware เปิดไฟให้ USB controller และตั้ง clock ของ controller คนละค่ากับ `usb.h` ของบทที่ 19 บนบอร์ดจริงอาจไม่ทำงาน
 - โหลดไม่ได้แล้วหยุด ยังไม่กลับไปใช้ kernel A ในการ์ดแบบบทที่ 13
 
 ### คำถาม
@@ -150,7 +168,7 @@ checksum ของ TCP เป็นผลบวก 16 bit ความเสี�
 
 ### 20.1 USB LAN adapter
 
-[programs/net-usb.h:62](../programs/net-usb.h#L62)
+[programs/net-usb.h:112](../programs/net-usb.h#L112)
 
 ```c
 if (p[5] == 2 && p[6] == 6) ecm = 1;
@@ -162,7 +180,7 @@ class 2 subclass 6 คือ ECM `p[2] & 0x80` คือ bit ที่บอก�
 
 ### 20.2 Protocol
 
-[programs/net-tcp.h:44](../programs/net-tcp.h#L44)
+[programs/net-tcp.h:48](../programs/net-tcp.h#L48)
 
 ```c
 u32 n = p.n - header, skip = wanted - number;
@@ -173,7 +191,7 @@ if (skip > n) {
 
 ### 20.3 Network boot
 
-[programs/20-network.c:138](../programs/20-network.c#L138)
+[programs/20-network.c:142](../programs/20-network.c#L142)
 
 ```c
 u32 sum = crc32(body, size);
