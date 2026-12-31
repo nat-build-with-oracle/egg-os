@@ -14,12 +14,12 @@
 <link rel="stylesheet" href="site/site.css">
 </head>
 <body>
-<a class="skip" href="#course">ข้ามไปที่หลักสูตร</a>
+<a class="skip" href="#systems">ข้ามไปที่เนื้อหา</a>
 
 <section id="time" class="machine" data-light="day" aria-label="เลื่อนเวลาย้อนดู">
   <header class="bar">
     <a class="mark" href="#time">Egg OS</a>
-    <nav aria-label="ในหน้านี้"><a href="#course">หลักสูตร</a><a href="#systems">ทุกระบบ</a><a href="#help">มาช่วยกัน</a><a href="https://github.com/nat-build-with-oracle/egg-os">GitHub</a></nav>
+    <nav aria-label="ในหน้านี้"><a href="#systems">ทุกระบบ</a><a href="#course">หลักสูตร</a><a href="#help">มาช่วยกัน</a><a href="https://github.com/nat-build-with-oracle/egg-os">GitHub</a></nav>
   </header>
 
   <div class="stage">
@@ -46,6 +46,35 @@
 </section>
 
 <main>
+<section id="systems" class="systems">
+  <div class="head">
+    <h2>ทุกระบบที่เราทำ</h2>
+    <p>Egg OS มาจากการทำระบบเหล่านี้ก่อน ภาพจอของ Raspberry Pi มาจากเครื่องจำลอง ขั้นตอนของแต่ละตัวอยู่ใน <a href="https://github.com/nat-build-with-oracle/egg-os/blob/main/STORY.md">เรื่องเต็ม</a></p>
+  </div>
+  <div class="wall">
+<div><a class="zoom" href="pictures/os-v2.png"><img src="pictures/os-v2.png" loading="lazy" alt="Egg OS"></a><h4>Egg OS</h4><p>เริ่มจากคำสั่งแรก ไม่มี Linux ไม่มี library</p><p class="src"><a href="https://github.com/nat-build-with-oracle/egg-os">Source code</a></p></div>
+<div><a class="zoom" href="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/power-on.gif"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/power-on.gif" loading="lazy" alt="rpi-vnc-boot"></a><h4>rpi-vnc-boot</h4><p>จอ VNC บน Raspberry Pi OS</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-boot">Source code</a></p></div>
+<div><a class="zoom" href="https://raw.githubusercontent.com/Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif" loading="lazy" alt="rpi-vnc-openwrt"></a><h4>rpi-vnc-openwrt</h4><p>จอ VNC บน OpenWrt ขนาด 13 MB</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt">Source code</a></p></div>
+<div><a class="zoom" href="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif" loading="lazy" alt="rpi-vnc-baremetal"></a><h4>rpi-vnc-baremetal</h4><p>จอ VNC แบบไม่มี Linux</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal">Source code</a></p></div>
+<div><a class="zoom" href="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-pi/main/docs/orb.jpg"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-pi/main/docs/orb.jpg" loading="lazy" alt="flow-os-pi"></a><h4>flow-os-pi</h4><p>พูด แล้วเห็นเป็นข้อความภาษาไทย</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/flow-os-pi">Source code</a></p></div>
+<div><a class="zoom" href="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-wasm/main/web/og.jpg"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-wasm/main/web/og.jpg" loading="lazy" alt="flow-os-wasm"></a><h4>flow-os-wasm</h4><p>Flow OS ในเบราว์เซอร์</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/flow-os-wasm">Source code</a></p></div>
+<div><a class="zoom" href="pictures/story/3-three-ways.jpg"><img src="pictures/story/3-three-ways.jpg" loading="lazy" alt="board-os-template"></a><h4>board-os-template</h4><p>จุดเริ่มสำหรับระบบใหม่ สามแบบ</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/board-os-template">Source code</a></p></div>
+<div><a class="zoom" href="https://raw.githubusercontent.com/laris-co/thai-stt-esp32/main/docs/listening.png"><img src="https://raw.githubusercontent.com/laris-co/thai-stt-esp32/main/docs/listening.png" loading="lazy" alt="thai-stt-esp32"></a><h4>thai-stt-esp32</h4><p>ถอดเสียงภาษาไทยบน ESP32</p><p class="src"><a href="https://github.com/laris-co/thai-stt-esp32">Source code</a></p></div>
+<div><a class="zoom" href="pictures/systems/net-boot-pi.jpg"><img src="pictures/systems/net-boot-pi.jpg" loading="lazy" alt="net-boot-pi"></a><h4>net-boot-pi</h4><p>Bootloader ที่โหลดระบบผ่านเครือข่าย</p><p class="src">Source code ยังไม่เปิด</p></div>
+<div><a class="zoom" href="pictures/systems/net-boot-hello.jpg"><img src="pictures/systems/net-boot-hello.jpg" loading="lazy" alt="ระบบที่ net-boot-pi โหลดมา"></a><h4>ระบบที่ net-boot-pi โหลดมา</h4><p>ลูกเจี๊ยบขึ้นจอ แปลว่าโหลดครบและเริ่มได้</p><p class="src">Source code ยังไม่เปิด</p></div>
+<div><a class="zoom" href="pictures/systems/cat-lab-wifi-stick.jpg"><img src="pictures/systems/cat-lab-wifi-stick.jpg" loading="lazy" alt="cat-lab-wifi-stick"></a><h4>cat-lab-wifi-stick</h4><p>จอ VNC ผ่าน Wi-Fi USB หรือสาย LAN</p><p class="src">Source code ยังไม่เปิด</p></div>
+<div><a class="zoom" href="pictures/systems/wasi-pi.jpg"><img src="pictures/systems/wasi-pi.jpg" loading="lazy" alt="wasi-pi"></a><h4>wasi-pi</h4><p>รัน WebAssembly โดยไม่มี Linux</p><p class="src">Source code ยังไม่เปิด</p></div>
+<div><a class="zoom" href="pictures/systems/hatcher-os.jpg"><img src="pictures/systems/hatcher-os.jpg" loading="lazy" alt="hatcher-os"></a><h4>hatcher-os</h4><p>ข้อความ MQTT โดยไม่มี Linux</p><p class="src">Source code ยังไม่เปิด</p></div>
+<div><a class="zoom" href="pictures/systems/voice-pi.jpg"><img src="pictures/systems/voice-pi.jpg" loading="lazy" alt="voice-pi"></a><h4>voice-pi</h4><p>กดปุ่ม พูด แล้วข้อความขึ้นจอ</p><p class="src">Source code ยังไม่เปิด</p></div>
+<div><a class="zoom" href="pictures/systems/browser-linux.jpg"><img src="pictures/systems/browser-linux.jpg" loading="lazy" alt="browser-linux"></a><h4>browser-linux</h4><p>เบราว์เซอร์ให้ AI agent ใช้</p><p class="src">Source code ยังไม่เปิด</p></div>
+<div><a class="zoom" href="pictures/systems/claw-pi.jpg"><img src="pictures/systems/claw-pi.jpg" loading="lazy" alt="claw-pi และ claw-openwrt"></a><h4>claw-pi และ claw-openwrt</h4><p>พูดกับบอร์ด แล้ว AI ตอบ</p><p class="src">Source code ยังไม่เปิด</p></div>
+  </div>
+  <div class="drawn">
+    <h3>ภาพที่เราวาดไว้ระหว่างทาง</h3>
+    <div class="wall"><div><a class="zoom" href="pictures/story/1-flow-os.jpg"><img src="pictures/story/1-flow-os.jpg" loading="lazy" alt="Flow OS"></a><h4>Flow OS</h4></div><div><a class="zoom" href="pictures/story/2-first-light.jpg"><img src="pictures/story/2-first-light.jpg" loading="lazy" alt="First light"></a><h4>First light</h4></div><div><a class="zoom" href="pictures/story/4-talk-to-the-pi.jpg"><img src="pictures/story/4-talk-to-the-pi.jpg" loading="lazy" alt="พูดกับบอร์ด"></a><h4>พูดกับบอร์ด</h4></div><div><a class="zoom" href="course/pictures/large/bootloader.png"><img src="pictures/story/5-bootloader.jpg" loading="lazy" alt="Bootloader 13 ขั้น"></a><h4>Bootloader 13 ขั้น</h4></div><div><a class="zoom" href="pictures/chapters.jpg"><img src="pictures/chapters.jpg" loading="lazy" alt="20 บท"></a><h4>20 บท</h4></div></div>
+  </div>
+</section>
+
 <section id="course" class="course">
   <div class="head">
     <h2>หลักสูตร 20 บท</h2>
@@ -82,35 +111,6 @@
   <article class="chapter"><div><h4><a href="https://github.com/nat-build-with-oracle/egg-os/blob/main/course/18-i2c-spi.md">18. I2C, SPI</a></h4><p>I2C, SPI, Driver</p></div><div class="pics"><a class="zoom" href="course/pictures/large/18-i2c-spi.png"><img src="course/pictures/18-i2c-spi-strip.jpg" loading="lazy" alt="บทที่ 18 I2C, SPI"></a><a class="zoom" href="course/pictures/18-i2c-spi-1-overview.png"><img src="course/pictures/18-i2c-spi-1-overview.png" loading="lazy" alt="บทที่ 18 I2C, SPI: ผัง"></a><a class="zoom" href="course/pictures/18-i2c-spi-2-code.png"><img src="course/pictures/18-i2c-spi-2-code.png" loading="lazy" alt="บทที่ 18 I2C, SPI: โค้ด"></a></div></article>
   <article class="chapter"><div><h4><a href="https://github.com/nat-build-with-oracle/egg-os/blob/main/course/19-usb.md">19. USB</a></h4><p>Host controller, Enumeration, HID</p></div><div class="pics"><a class="zoom" href="course/pictures/large/19-usb.png"><img src="course/pictures/19-usb-strip.jpg" loading="lazy" alt="บทที่ 19 USB"></a><a class="zoom" href="course/pictures/19-usb-1-overview.png"><img src="course/pictures/19-usb-1-overview.png" loading="lazy" alt="บทที่ 19 USB: ผัง"></a><a class="zoom" href="course/pictures/19-usb-2-code.png"><img src="course/pictures/19-usb-2-code.png" loading="lazy" alt="บทที่ 19 USB: โค้ด"></a></div></article>
   <article class="chapter"><div><h4><a href="https://github.com/nat-build-with-oracle/egg-os/blob/main/course/20-network.md">20. Network</a></h4><p>USB LAN adapter, Protocol, Network boot</p></div><div class="pics"><a class="zoom" href="course/pictures/large/20-network.png"><img src="course/pictures/20-network-strip.jpg" loading="lazy" alt="บทที่ 20 Network"></a><a class="zoom" href="course/pictures/20-network-1-overview.png"><img src="course/pictures/20-network-1-overview.png" loading="lazy" alt="บทที่ 20 Network: ผัง"></a></div></article>
-  </div>
-</section>
-
-<section id="systems" class="systems">
-  <div class="head">
-    <h2>ทุกระบบที่เราทำ</h2>
-    <p>Egg OS มาจากการทำระบบเหล่านี้ก่อน ภาพจอของ Raspberry Pi มาจากเครื่องจำลอง ขั้นตอนของแต่ละตัวอยู่ใน <a href="https://github.com/nat-build-with-oracle/egg-os/blob/main/STORY.md">เรื่องเต็ม</a></p>
-  </div>
-  <div class="wall">
-<div><a class="zoom" href="pictures/os-v2.png"><img src="pictures/os-v2.png" loading="lazy" alt="Egg OS"></a><h4>Egg OS</h4><p>เริ่มจากคำสั่งแรก ไม่มี Linux ไม่มี library</p><p class="src"><a href="https://github.com/nat-build-with-oracle/egg-os">Source code</a></p></div>
-<div><a class="zoom" href="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/power-on.gif"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/power-on.gif" loading="lazy" alt="rpi-vnc-boot"></a><h4>rpi-vnc-boot</h4><p>จอ VNC บน Raspberry Pi OS</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-boot">Source code</a></p></div>
-<div><a class="zoom" href="https://raw.githubusercontent.com/Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif" loading="lazy" alt="rpi-vnc-openwrt"></a><h4>rpi-vnc-openwrt</h4><p>จอ VNC บน OpenWrt ขนาด 13 MB</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt">Source code</a></p></div>
-<div><a class="zoom" href="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif" loading="lazy" alt="rpi-vnc-baremetal"></a><h4>rpi-vnc-baremetal</h4><p>จอ VNC แบบไม่มี Linux</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal">Source code</a></p></div>
-<div><a class="zoom" href="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-pi/main/docs/orb.jpg"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-pi/main/docs/orb.jpg" loading="lazy" alt="flow-os-pi"></a><h4>flow-os-pi</h4><p>พูด แล้วเห็นเป็นข้อความภาษาไทย</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/flow-os-pi">Source code</a></p></div>
-<div><a class="zoom" href="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-wasm/main/web/og.jpg"><img src="https://raw.githubusercontent.com/Soul-Brews-Studio/flow-os-wasm/main/web/og.jpg" loading="lazy" alt="flow-os-wasm"></a><h4>flow-os-wasm</h4><p>Flow OS ในเบราว์เซอร์</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/flow-os-wasm">Source code</a></p></div>
-<div><a class="zoom" href="pictures/story/3-three-ways.jpg"><img src="pictures/story/3-three-ways.jpg" loading="lazy" alt="board-os-template"></a><h4>board-os-template</h4><p>จุดเริ่มสำหรับระบบใหม่ สามแบบ</p><p class="src"><a href="https://github.com/Soul-Brews-Studio/board-os-template">Source code</a></p></div>
-<div><a class="zoom" href="https://raw.githubusercontent.com/laris-co/thai-stt-esp32/main/docs/listening.png"><img src="https://raw.githubusercontent.com/laris-co/thai-stt-esp32/main/docs/listening.png" loading="lazy" alt="thai-stt-esp32"></a><h4>thai-stt-esp32</h4><p>ถอดเสียงภาษาไทยบน ESP32</p><p class="src"><a href="https://github.com/laris-co/thai-stt-esp32">Source code</a></p></div>
-<div><a class="zoom" href="pictures/systems/net-boot-pi.jpg"><img src="pictures/systems/net-boot-pi.jpg" loading="lazy" alt="net-boot-pi"></a><h4>net-boot-pi</h4><p>Bootloader ที่โหลดระบบผ่านเครือข่าย</p><p class="src">Source code ยังไม่เปิด</p></div>
-<div><a class="zoom" href="pictures/systems/net-boot-hello.jpg"><img src="pictures/systems/net-boot-hello.jpg" loading="lazy" alt="ระบบที่ net-boot-pi โหลดมา"></a><h4>ระบบที่ net-boot-pi โหลดมา</h4><p>ลูกเจี๊ยบขึ้นจอ แปลว่าโหลดครบและเริ่มได้</p><p class="src">Source code ยังไม่เปิด</p></div>
-<div><a class="zoom" href="pictures/systems/cat-lab-wifi-stick.jpg"><img src="pictures/systems/cat-lab-wifi-stick.jpg" loading="lazy" alt="cat-lab-wifi-stick"></a><h4>cat-lab-wifi-stick</h4><p>จอ VNC ผ่าน Wi-Fi USB หรือสาย LAN</p><p class="src">Source code ยังไม่เปิด</p></div>
-<div><a class="zoom" href="pictures/systems/wasi-pi.jpg"><img src="pictures/systems/wasi-pi.jpg" loading="lazy" alt="wasi-pi"></a><h4>wasi-pi</h4><p>รัน WebAssembly โดยไม่มี Linux</p><p class="src">Source code ยังไม่เปิด</p></div>
-<div><a class="zoom" href="pictures/systems/hatcher-os.jpg"><img src="pictures/systems/hatcher-os.jpg" loading="lazy" alt="hatcher-os"></a><h4>hatcher-os</h4><p>ข้อความ MQTT โดยไม่มี Linux</p><p class="src">Source code ยังไม่เปิด</p></div>
-<div><a class="zoom" href="pictures/systems/voice-pi.jpg"><img src="pictures/systems/voice-pi.jpg" loading="lazy" alt="voice-pi"></a><h4>voice-pi</h4><p>กดปุ่ม พูด แล้วข้อความขึ้นจอ</p><p class="src">Source code ยังไม่เปิด</p></div>
-<div><a class="zoom" href="pictures/systems/browser-linux.jpg"><img src="pictures/systems/browser-linux.jpg" loading="lazy" alt="browser-linux"></a><h4>browser-linux</h4><p>เบราว์เซอร์ให้ AI agent ใช้</p><p class="src">Source code ยังไม่เปิด</p></div>
-<div><a class="zoom" href="pictures/systems/claw-pi.jpg"><img src="pictures/systems/claw-pi.jpg" loading="lazy" alt="claw-pi และ claw-openwrt"></a><h4>claw-pi และ claw-openwrt</h4><p>พูดกับบอร์ด แล้ว AI ตอบ</p><p class="src">Source code ยังไม่เปิด</p></div>
-  </div>
-  <div class="drawn">
-    <h3>ภาพที่เราวาดไว้ระหว่างทาง</h3>
-    <div class="wall"><div><a class="zoom" href="pictures/story/1-flow-os.jpg"><img src="pictures/story/1-flow-os.jpg" loading="lazy" alt="Flow OS"></a><h4>Flow OS</h4></div><div><a class="zoom" href="pictures/story/2-first-light.jpg"><img src="pictures/story/2-first-light.jpg" loading="lazy" alt="First light"></a><h4>First light</h4></div><div><a class="zoom" href="pictures/story/4-talk-to-the-pi.jpg"><img src="pictures/story/4-talk-to-the-pi.jpg" loading="lazy" alt="พูดกับบอร์ด"></a><h4>พูดกับบอร์ด</h4></div><div><a class="zoom" href="course/pictures/large/bootloader.png"><img src="pictures/story/5-bootloader.jpg" loading="lazy" alt="Bootloader 13 ขั้น"></a><h4>Bootloader 13 ขั้น</h4></div><div><a class="zoom" href="pictures/chapters.jpg"><img src="pictures/chapters.jpg" loading="lazy" alt="20 บท"></a><h4>20 บท</h4></div></div>
   </div>
 </section>
 
