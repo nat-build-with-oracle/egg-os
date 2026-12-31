@@ -1,0 +1,16 @@
+# Every push and every pull request: does the course still say what the programs say, and does every program still do in the emulator what it should?
+name: prove
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/check.py COURSE.md
+      - run: python3 tools/pages.py --check
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends qemu-system-arm clang lld llvm dosfstools mtools
+      - run: python3 programs/pi.py prove

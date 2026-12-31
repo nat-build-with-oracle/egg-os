@@ -1,0 +1,8 @@
+# What the firmware of the Raspberry Pi 3 has to know about our kernel. QEMU does not read this file
+arm_64bit=1
+kernel=kernel8.img
+kernel_address=0x80000
+
+# a picture even if the monitor is switched on after the board
+hdmi_force_hotplug=1
+disable_overscan=1

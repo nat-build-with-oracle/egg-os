@@ -1,0 +1,54 @@
+# The programs
+
+Each one shows that a part of [the course](../course/README.md) can be done, in as few lines as we could. They are proofs, not lessons.
+
+```
+python3 pi.py prove          build all and talk to each in the emulator, about a minute
+python3 pi.py prove 14 16    only these
+python3 pi.py run 7          one program; this terminal is its serial line. Stop: Ctrl-A, then X
+python3 pi.py run 7 screen   the same, with its monitor in a window: type into the terminal, read in the window
+python3 pi.py card 7         a folder with everything an SD card for the real board needs
+python3 pi.py dis 1          its instructions
+```
+
+They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An older QEMU has no I2C and no SPI: these two are skipped then.
+
+| program | size | what came back **in the emulator**, 31 Dec 2026 |
+|---|---|---|
+| `01-kernel.S` | 4 byte | one instruction runs at 0x80000, at EL2 |
+| `02-gpio.S` | 68 byte | GPIO 29 is an output; the program sees its level become 1 in GPLEV0, and goes on |
+| `03-uart.S` | 112 byte | `Hello` on the serial line |
+| `04-framebuffer.c` | 1 KB | the firmware answers, pitch 2560, 640 x 480; 0x2060C0 is shown as rgb(32, 96, 192) |
+| `05-console.c` | 4 KB | 100 lines, and one longer than the screen: read back off the picture letter by letter, the last 60 rows are there |
+| `06-keyboard.S` | 104 byte | typed `cat`, came back `cat` |
+| `07-shell.c` | 5 KB | OS v1: `help`, `echo hi there` with two letters taken back, an unknown command, `clear` |
+| `08-sdcard.c` | 3 KB | reads block 0, writes block 9 and reads it back; the computer outside finds it in the image |
+| `09-fat32.c` | 8 KB | a card formatted and filled by a Mac: both files, and the one of 6000 byte over clusters 6 and 7, sum right |
+| `10-files.c` | 18 KB | OS v2: `write note.txt …`, power off, power on, `cat note.txt`. The computer outside reads the same, and its `fsck` says clean |
+| `11-level.c` | 0.9 KB | EL2, `_start` at 0x80000, and a variable in .bss is 0 although 0xDEADBEEF was there before |
+| `12-bootloader.S` | 232 byte | moved itself from 0x80000 to 0x1000000, put program 03 at 0x80000 and started it: `Hello` |
+| `13-menu.c` | 8 KB | nobody types: kernel A. B has one wrong bit: A. B hangs: the watchdog resets the board after 5.0 s, then A (QEMU 11.2). B works: from then on B |
+| `14-interrupt.c` | 5 KB | EL1; the timer counts seconds while typed letters come in, both by interrupt |
+| `15-scheduler.c` | 5 KB | two tasks that never give way change about 90 times in a second |
+| `16-mmu.c` | 9 KB | MMU and caches on, the UART still works; written at 0x403010, read at 0x801010; the page after it gives a data abort (class 25) |
+| `17-syscall.c` | 6 KB | a program in EL0 prints through `svc`; reading the kernel's memory from there is refused (class 24) |
+| `18-i2c.c` | 0.5 KB | a TMP105 at address 0x48: `0000` at 0 degrees, `1900` at 25 |
+| `18-spi.c` | 0.5 KB | a flash memory answers with its number, EF 40 14 |
+| `19-usb.c` | 3 KB | a USB keyboard at the port of the board, with no other driver: port reset, descriptors, address, reports; typed `hello usb`, came `hello usb` |
+
+What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`.
+
+**Nobody has run them on a real board yet.** What is different there, as far as we know:
+
+- `config.txt` needs `arm_64bit=1`, `kernel=kernel8.img` and `kernel_address=0x80000`: by itself the firmware puts a 64-bit kernel at 0x200000, QEMU puts it at 0x80000. `pi.py card` writes it.
+- Bluetooth uses the same UART through GPIO 32 and 33, so the programs make inputs of these two.
+- The LED can be seen: GPIO 29 is the ACT LED of the 3 A+, on at 1 (`bcm2837-rpi-3-a-plus.dts` in Linux). Other boards have it elsewhere.
+- USB: the firmware has to be asked for its power, a slow keyboard (1.5 Mbit/s) and one behind a hub need more than these lines, and real devices take their time.
+- `sd.h` has never spoken to a real card. **Use one without anything on it that you need.**
+
+**Learned:**
+
+- Without the tag 0x48006 for the order of the colours, 0x2060C0 came out as rgb(192, 96, 32): red and blue had changed places.
+- The emulator takes a byte for I2C only after the transfer was started. On the board both orders are allowed, so: start first.
+- QEMU up to 11.1 resets the board at the moment the watchdog is started; from 11.2 on it counts.
+- It puts the SD card at the EMMC controller from the start; on the board pins 48 to 53 have to be set to ALT3 for that, as the program does.
