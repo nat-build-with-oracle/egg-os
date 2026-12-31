@@ -166,7 +166,9 @@ def keyboard(pi): time.sleep(.5); pi.types("cat"); s = pi.hears("cat"); return s
 def shell(pi):
     pi.shows(">"); pi.types("help\recxo\x7f\x7fho hi there\rcaat\r"); s = [l for l in pi.shows("try") if l]
     ok = s == ["OS v1", "> help", "help, clear, echo", "> echo hi there", "hi there", "> caat", "caat? try help", ">"]; pi.types("clear\r"); time.sleep(.7); after = [l for l in pi.screen() if l]
-    return ok and after == [">"], " / ".join(s[:5]) + f" / after clear: {after}"
+    for c in "echo " + "a" * 74 + "\x7f" * 10 + "\r": pi.types(c); time.sleep(.02)          # one letter over the edge, then back over it
+    time.sleep(.7); edge = [l for l in pi.screen() if l] == ["> echo " + "a" * 64, "a" * 64, ">"]
+    return ok and after == [">"] and edge, " / ".join(s[:5]) + f" / after clear: {after}; backspace over the edge of the screen {'ok' if edge else 'WRONG'}"
 def sdcard(pi):
     s = pi.hears("\n").strip(); block = open(os.path.join(work, "08-sdcard.card"), "rb").read(512 * 10)[-512:]; same = block == bytes(i * 7 & 255 for i in range(512))
     return s == "CMD8 1aa end 55aa type 0c block 9 wrong 000" and same, s + (", and this computer finds the block in the image" if same else ", but the image does not have it")
@@ -364,7 +366,7 @@ def real_card(name):
         shutil.copy(os.path.join(work, f), to)
     shutil.copy(os.path.join(here, "config.txt"), to); shutil.copy(build(name) + ".img", os.path.join(to, "kernel8.img"))
     for more, data in {**card_files(name), **(user_programs() if name == "21-egg" else {})}.items(): open(os.path.join(to, more), "wb").write(data)
-    return f"{to}\nCopy these {len(os.listdir(to))} files onto an SD card with one FAT32 partition. Serial line: GPIO 14 and 15, 115200 baud, 3.3 V. {name} has been seen in the emulator only so far: please tell us what your board shows."
+    return f"{to}\nCopy these {len(os.listdir(to))} files onto an SD card with one FAT32 partition. Serial line: GPIO 14 and 15, 115200 baud, 3.3 V. Nobody has started {name} from an SD card on a real board yet: please tell us what your board shows."
 
 # ---- for the real board without writing a card: a boot loader gets the kernel over the network
 

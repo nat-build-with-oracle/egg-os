@@ -58,8 +58,10 @@ void main(void) {
     control(0x80, 6, 0x100, d, 18);
     say("device "); hex(d[9] << 8 | d[8], 4); say(":"); hex(d[11] << 8 | d[10], 4);
     control(0x80, 6, 0x200, d, 9);                  // the configuration: first how long it is, then all of it
-    control(0x80, 6, 0x200, d, d[2] | d[3] << 8);
-    for (u32 i = 0; i < (d[2] | d[3] << 8); i += d[i])
+    u32 all = d[2] | d[3] << 8;
+    if (all > 248) all = 248;                       // d has 256 byte, and up to 7 more are read behind i
+    control(0x80, 6, 0x200, d, all);
+    for (u32 i = 0; i < all && d[i]; i += d[i])     // a length of 0 would go round for ever
         if (d[i + 1] == 4) { say(" class "); hex(d[i + 5], 1); keyboard = d[i + 5] == 3 && d[i + 7] == 1; }        // 3 = HID, 1 = keyboard
     control(0x00, 9, d[5], 0, 0);                   // SET_CONFIGURATION
     control(0x21, 11, 0, 0, 0);                     // SET_PROTOCOL: reports of 8 byte

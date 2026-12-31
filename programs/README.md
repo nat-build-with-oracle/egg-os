@@ -18,30 +18,30 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 |---|---|---|
 | `01-kernel.S` | 4 byte | one instruction runs at 0x80000, at EL2 |
 | `02-gpio.S` | 68 byte | GPIO 29 is an output; the program sees its level become 1 in GPLEV0, and goes on |
-| `03-uart.S` | 112 byte | `Hello` on the serial line |
-| `04-framebuffer.c` | 1 KB | the firmware answers, pitch 2560, 640 x 480; 0x2060C0 is shown as rgb(32, 96, 192) |
-| `05-console.c` | 4 KB | 100 lines, and one longer than the screen: read back off the picture letter by letter, the last 60 rows are there |
-| `05-thai.c` | 20 KB | Thai from UTF-8 in cells of 10 x 22: marks above, below and stacked, SARA AM, backspace, broken bytes. `echo สวัสดี` is on the screen: every cell is compared with `thai-font.h` |
-| `06-keyboard.S` | 104 byte | typed `cat`, came back `cat` |
-| `07-shell.c` | 5 KB | OS v1: `help`, `echo hi there` with two letters taken back, an unknown command, `clear` |
-| `08-sdcard.c` | 3 KB | reads block 0, writes block 9 and reads it back; the computer outside finds it in the image |
-| `09-fat32.c` | 8 KB | a card formatted and filled by a Mac: both files, and the one of 6000 byte over clusters 6 and 7, sum right |
-| `10-files.c` | 18 KB | OS v2: `write note.txt …`, power off, power on, `cat note.txt`. The computer outside reads the same, and its `fsck` says clean |
-| `10-tree.c` | 38 KB | `ls`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `cat`, `write`, `cp`, `mv` with long names (Thai too) and directories inside directories; the computer reads every name and byte back and its `fsck` says clean. Start it with `pi.py run 10-tree`; the code is in `tree.h` |
-| `11-level.c` | 0.9 KB | EL2, `_start` at 0x80000, and a variable in .bss is 0 although 0xDEADBEEF was there before |
-| `12-bootloader.S` | 232 byte | moved itself from 0x80000 to 0x1000000, put program 03 at 0x80000 and started it: `Hello` |
-| `13-menu.c` | 8 KB | nobody types: kernel A. B has one wrong bit: A. B hangs: the watchdog resets the board after 5.0 s, then A (QEMU 11.2). B works: from then on B |
-| `13-reset.c` | 4 KB | `k` keeps a mark on the card. `r` restarts by the watchdog: still kept. `f` forgets it, reads that back, and restarts: nothing kept |
-| `14-interrupt.c` | 5 KB | EL1; the timer counts seconds while typed letters come in, both by interrupt |
-| `15-scheduler.c` | 5 KB | two tasks that never give way change about 90 times in a second |
-| `16-mmu.c` | 9 KB | MMU and caches on, the UART still works; written at 0x403010, read at 0x801010; the page after it gives a data abort (class 25) |
-| `17-syscall.c` | 6 KB | a program in EL0 prints through `svc`; reading the kernel's memory from there is refused (class 24) |
-| `18-i2c.c` | 0.5 KB | a TMP105 at address 0x48: `0000` at 0 degrees, `1900` at 25 |
-| `18-spi.c` | 0.5 KB | a flash memory answers with its number, EF 40 14 |
-| `21-egg.c` | 31 KB | OS v4, one kernel: EL1, MMU and caches, keyboard by interrupt, a clock and the shell as tasks, `ls`, `cat`, `write` (still there after power off), and `run NAME` for a program from the card in EL0 with its own address space. The programs of `egg-user/`: one prints by system call, one is stopped for reading the kernel, one never gives way until Ctrl-C |
-| `19-usb.c` | 3 KB | a USB keyboard at the port of the board, with no other driver: port reset, descriptors, address, reports; typed `hello usb`, came `hello usb` |
-| `19-keyboard.c` | 12 KB | keyboards through a hub and a hub behind a hub (`usb.h`): Shift, symbols, key repeat, unplug and plug in again. `run 19` still starts the simple one; this one: `run 19-keyboard` |
-| `20-network.c` | 16 KB | a USB LAN adapter (CDC-ECM): DHCP, then a kernel of 40 KB by HTTP, CRC-32 right, started. Also over a wire that loses, turns round and damages frames. A wrong sum or a wrong length: nothing is started |
+| `03-uart.S` | 176 byte | `Hello` on the serial line |
+| `04-framebuffer.c` | 1.2 KB | the firmware answers, pitch 2560, 640 x 480; 0x2060C0 is shown as rgb(32, 96, 192) |
+| `05-console.c` | 3.7 KB | 100 lines, and one longer than the screen: read back off the picture letter by letter, the last 60 rows are there |
+| `05-thai.c` | 21 KB | Thai from UTF-8 in cells of 10 x 22: marks above, below and stacked, SARA AM, backspace, broken bytes. `echo สวัสดี` is on the screen: every cell is compared with `thai-font.h` |
+| `06-keyboard.S` | 160 byte | typed `cat`, came back `cat` |
+| `07-shell.c` | 5.2 KB | OS v1: `help`, `echo hi there` with two letters taken back, an unknown command, `clear` |
+| `08-sdcard.c` | 5 KB | reads block 0, writes block 9 and reads it back; the computer outside finds it in the image |
+| `09-fat32.c` | 8.7 KB | a card formatted and filled by a Mac: both files, and the one of 6000 byte over clusters 6 and 7, sum right |
+| `10-files.c` | 16 KB | OS v2: `write note.txt …`, power off, power on, `cat note.txt`. The computer outside reads the same, and its `fsck` says clean |
+| `10-tree.c` | 30 KB | `ls`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `cat`, `write`, `cp`, `mv` with long names (Thai too) and directories inside directories; the computer reads every name and byte back and its `fsck` says clean. Start it with `pi.py run 10-tree`; the code is in `tree.h` |
+| `11-level.c` | 1.3 KB | EL2, `_start` at 0x80000, and a variable in .bss is 0 although 0xDEADBEEF was there before |
+| `12-bootloader.S` | 296 byte | moved itself from 0x80000 to 0x1000000, put program 03 at 0x80000 and started it: `Hello` |
+| `13-menu.c` | 8.8 KB | nobody types: kernel A. B has one wrong bit: A. B hangs: the watchdog resets the board after 5.0 s, then A (QEMU 11.2). B works: from then on B |
+| `13-reset.c` | 5.1 KB | `k` keeps a mark on the card. `r` restarts by the watchdog: still kept. `f` forgets it, reads that back, and restarts: nothing kept |
+| `14-interrupt.c` | 5.5 KB | EL1; the timer counts seconds while typed letters come in, both by interrupt |
+| `15-scheduler.c` | 5.4 KB | two tasks that never give way change about 90 times in a second |
+| `16-mmu.c` | 9.6 KB | MMU and caches on, the UART still works; written at 0x403010, read at 0x801010; the page after it gives a data abort (class 25) |
+| `17-syscall.c` | 6.1 KB | a program in EL0 prints through `svc`; reading the kernel's memory from there is refused (class 24) |
+| `18-i2c.c` | 1 KB | a TMP105 at address 0x48: `0000` at 0 degrees, `1900` at 25 |
+| `18-spi.c` | 1 KB | a flash memory answers with its number, EF 40 14 |
+| `21-egg.c` | 29 KB | OS v4, one kernel: EL1, MMU and caches, keyboard by interrupt, a clock and the shell as tasks, `ls`, `cat`, `write` (still there after power off), and `run NAME` for a program from the card in EL0 with its own address space. The programs of `egg-user/`: one prints by system call, one is stopped for reading the kernel, one never gives way until Ctrl-C |
+| `19-usb.c` | 4.1 KB | a USB keyboard at the port of the board, with no other driver: port reset, descriptors, address, reports; typed `hello usb`, came `hello usb` |
+| `19-keyboard.c` | 13 KB | keyboards through a hub and a hub behind a hub (`usb.h`): Shift, symbols, key repeat, unplug and plug in again. `run 19` still starts the simple one; this one: `run 19-keyboard` |
+| `20-network.c` | 17 KB | a USB LAN adapter (CDC-ECM): DHCP, then a kernel of 40 KB by HTTP, CRC-32 right, started. Also over a wire that loses, turns round and damages frames. A wrong sum or a wrong length: nothing is started |
 
 What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `usb.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`, `net-usb.h`, `net-ip.h`, `net-tcp.h`. For Thai: `utf8.h`, `thai-screen.h`, `thai-line.h` and `thai-font.h`, which `../tools/thai-font.py` makes.
 

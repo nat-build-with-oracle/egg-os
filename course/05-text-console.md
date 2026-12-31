@@ -143,7 +143,7 @@ for (u32 y = 0; y < 8; y++)
 
 ### 5.3 Cursor
 
-[programs/screen.h:46](../programs/screen.h#L46)
+[programs/screen.h:47](../programs/screen.h#L47)
 
 ```c
 if (c == '\n' || column == COLUMNS) { column = 0; row++; }

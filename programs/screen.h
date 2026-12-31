@@ -42,6 +42,7 @@ static void scroll(void) {
     box(0, HEIGHT - 8, WIDTH, 8, GROUND);                                   // the last one is empty
 }
 static void print_char(char c) {
+    if (c == '\b' && !column && row) { row--; column = COLUMNS; }             // back over the edge: to the end of the row above
     if (c == '\b') { if (column) draw_char(' ', --column, row); return; }
     if (c == '\n' || column == COLUMNS) { column = 0; row++; }
     if (row == ROWS) { scroll(); row--; }
