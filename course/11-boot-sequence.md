@@ -51,13 +51,13 @@ Loop 3 Bootloader · [← 10 File command](10-file-command.md) · [สารบ�
 
 ### ก่อนคำสั่งแรกของเรา
 
-บทที่ 1 เริ่มที่ 0x80000 บทนี้ย้อนไปดูว่าใครพาเรามาถึงตรงนั้น บน Raspberry Pi 3 ไม่ใช่ ARM CPU แต่เป็น GPU (หน่วยประมวลผลภาพใน chip เดียวกัน) ที่เริ่มทำงานก่อน
+บทที่ 1 เริ่มที่ 0x80000 บทนี้ย้อนไปดูว่าใครพาเรามาถึงตรงนั้น บน Raspberry Pi 3 ไม่ใช่ CPU แต่เป็น GPU ที่เริ่มทำงานก่อน
 
 1. **Boot ROM** โปรแกรมที่ฝังใน chip ตั้งแต่โรงงาน แก้ไม่ได้ อ่าน `bootcode.bin` จาก partition FAT บน SD card
 2. **bootcode.bin** เปิด RAM แล้วโหลด `start.elf` ก่อนหน้านี้ RAM ยังใช้ไม่ได้
-3. **start.elf** คือ firmware อ่าน `config.txt` วาง kernel ลง RAM แล้วปล่อย ARM CPU ซึ่งรันโปรแกรมสั้น ๆ ของ firmware (armstub) ก่อน แล้วจึงมาถึง kernel ของเรา
+3. **start.elf** คือ firmware อ่าน `config.txt` วาง kernel ลง RAM แล้วปล่อย ARM CPU
 
-ลำดับนี้อธิบายว่าทำไม partition แรกของ SD card ต้องเป็น FAT: Boot ROM ต้องหา `bootcode.bin` ให้เจอเอง และทำไมไฟล์ของ Raspberry Pi Ltd. 3 ไฟล์ (`bootcode.bin`, `start.elf` และ `fixup.dat` ที่ใช้คู่กับ `start.elf`) ต้องอยู่บนการ์ดของเราด้วย แม้ OS จะเขียนเองทั้งหมด
+ลำดับนี้อธิบายว่าทำไม partition แรกของ SD card ต้องเป็น FAT: Boot ROM ต้องหา `bootcode.bin` ให้เจอเอง และทำไมไฟล์ของ Raspberry Pi Ltd. 3 ไฟล์ต้องอยู่บนการ์ดของเราด้วย แม้ OS จะเขียนเองทั้งหมด
 
 ใน QEMU ไม่มีขั้นเหล่านี้ QEMU วาง kernel ที่ 0x80000 เอง และไม่อ่าน `config.txt` ส่วนนี้จึงทดสอบได้บนบอร์ดจริงเท่านั้น
 
@@ -94,7 +94,7 @@ CPU มีระดับสิทธิ์ 4 ระดับ EL3 สูงส�
 
 ### 11.1 Boot ROM
 
-[programs/pi.py:200](../programs/pi.py#L200)
+[programs/pi.py:225](../programs/pi.py#L225)
 
 ```python
 FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",

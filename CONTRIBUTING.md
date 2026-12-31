@@ -15,7 +15,7 @@
 
 5. **รวมเป็น OS ตัวเดียว** ตอนนี้ shell, FAT32, scheduler, memory และ system call อยู่คนละโปรแกรม
 6. **Network (บทที่ 20)** USB LAN adapter, DHCP, TCP แล้วโหลด kernel ผ่านสาย
-7. **USB keyboard ของจริง** ตอนนี้ใช้ได้กับ keyboard จำลองที่เสียบตรงกับบอร์ด ยังไม่รองรับ keyboard ความเร็วต่ำ และ hub
+7. **USB keyboard ของจริง** `19-keyboard.c` ใช้กับ keyboard จำลองผ่าน hub ได้แล้ว โค้ดสำหรับ keyboard ความเร็วต่ำ และ split transaction เขียนแล้วแต่ยังไม่เคยรัน ช่วยลองบนบอร์ดจริง (`just card 19-keyboard`) แล้วบอกรุ่นของ keyboard กับผลที่เห็น
 8. **FAT32** ชื่อไฟล์ยาว, directory ย่อย, ลบไฟล์
 9. **ภาษาไทยบนจอ** มีแล้วใน `programs/05-thai.c` (ในเครื่องจำลอง) โปรแกรมอื่นยังใช้ตัวอักษร ASCII ขนาด 8 x 8: ช่วยรวมเข้าด้วยกัน
 10. **Raspberry Pi 4 และ 5**

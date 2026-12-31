@@ -39,8 +39,9 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 | `18-spi.c` | 0.5 KB | a flash memory answers with its number, EF 40 14 |
 | `21-egg.c` | 31 KB | OS v4, one kernel: EL1, MMU and caches, keyboard by interrupt, a clock and the shell as tasks, `ls`, `cat`, `write` (still there after power off), and `run NAME` for a program from the card in EL0 with its own address space. The programs of `egg-user/`: one prints by system call, one is stopped for reading the kernel, one never gives way until Ctrl-C |
 | `19-usb.c` | 3 KB | a USB keyboard at the port of the board, with no other driver: port reset, descriptors, address, reports; typed `hello usb`, came `hello usb` |
+| `19-keyboard.c` | 12 KB | keyboards through a hub and a hub behind a hub (`usb.h`): Shift, symbols, key repeat, unplug and plug in again. `run 19` still starts the simple one; this one: `run 19-keyboard` |
 
-What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`. For Thai: `utf8.h`, `thai-screen.h`, `thai-line.h` and `thai-font.h`, which `../tools/thai-font.py` makes.
+What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `usb.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`. For Thai: `utf8.h`, `thai-screen.h`, `thai-line.h` and `thai-font.h`, which `../tools/thai-font.py` makes.
 
 **What `10-tree` does not do, seen in the emulator only:**
 
@@ -55,12 +56,14 @@ What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down 
 - `config.txt` needs `arm_64bit=1`, `kernel=kernel8.img` and `kernel_address=0x80000`: by itself the firmware puts a 64-bit kernel at 0x200000, QEMU puts it at 0x80000. `pi.py card` writes it.
 - Bluetooth uses the same UART through GPIO 32 and 33, so the programs make inputs of these two.
 - The LED can be seen: GPIO 29 is the ACT LED of the 3 A+, on at 1 (`bcm2837-rpi-3-a-plus.dts` in Linux). Other boards have it elsewhere.
-- USB: `19-usb.c` asks the firmware for the power, sets the FIFOs and waits for the plug; a slow keyboard (1.5 Mbit/s) has code that no test has seen; one behind a hub needs more than these lines.
+- USB: `19-usb.c` is the short one: it asks the firmware for the power, sets the FIFOs and waits for the plug, and takes a keyboard at the port of the board itself. `19-keyboard.c` has hubs, low speed and split transactions, too. No real keyboard or hub has been tried with either, and the lines for low speed and splits have never run: the emulator has no such devices.
 - The serial line: pin 15 is pulled up, so an open RX does not read as zeros.
 - `sd.h` has never spoken to a real card. **Use one without anything on it that you need.**
 
 **Learned:**
 
+- QEMU 11.0.2 and USB: its hub is full speed only and its keyboard is full or high speed, never low. The controller does not look at the low speed bit, at HCSPLT (split transactions) or at the odd frame bit. So in the emulator the hub driver runs, but the split and low speed lines in `usb.h` have never run: only a real board can show them.
+- A transfer to a device that was unplugged may never end (in QEMU it never does): wait with a time limit, then stop the channel.
 - Without the tag 0x48006 for the order of the colours, 0x2060C0 came out as rgb(192, 96, 32): red and blue had changed places.
 - The emulator takes a byte for I2C only after the transfer was started. On the board both orders are allowed, so: start first.
 - QEMU up to 11.1 resets the board at the moment the watchdog is started; from 11.2 on it counts.
