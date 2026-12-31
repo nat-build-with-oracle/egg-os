@@ -327,5 +327,5 @@ void model_start(const char *log) {
     regs[(GPIO_AT + 16) / 4] = 4 << 24 | 4 << 27; regs[(GPIO_AT + 20) / 4] = 4 | 4 << 3 | 4 << 6 | 4 << 9;      // the card on ALT0 (the other controller)
 }
 void model_rest(void) { finish(); polls = 0; last_change = now; }
-u64 model_time(void) { return now; }
+unsigned long long model_time(void) { return now; }
 int model_seen(int command) { return seen[command]; }
