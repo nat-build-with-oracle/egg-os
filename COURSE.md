@@ -388,17 +388,17 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
 **Code**
 
-- 4.1 [screen.h:24](programs/screen.h#L24)
+- 4.1 [screen.h:26](programs/screen.h#L26)
 
   ```
-  while (REG(MAILBOX + 0x18) & 0x80000000) {}
-  REG(MAILBOX + 0x20) = (u32)(u64)ask | 8;
-  while (REG(MAILBOX + 0x18) & 0x40000000) {}
+  REG(MAILBOX + 0x20) = mine;
+  while (answer != mine && micros() - begin < 1000000)
+    if (!(REG(MAILBOX + 0x18) & 0x40000000)) answer = REG(MAILBOX);
   ```
 
-  รอจน mailbox ไม่เต็ม แล้วเขียน address ของ `ask` 4 bit ล่างว่างเพราะ align 16 byte จึงใช้ใส่ channel `8` firmware เขียนคำตอบกลับลงใน `ask`
+  `mine` คือ address ของคำขอรวมกับ channel 8 ซึ่งใช้ 4 bit ล่างที่ว่างเพราะ align 16 byte เขียนที่ `MAILBOX + 0x20` แล้วรอ `answer` ที่เป็นของเรา ไม่เกิน 1 วินาที firmware เขียนคำตอบลงในคำขอเดิม
 
-- 4.2 [screen.h:28](programs/screen.h#L28)
+- 4.2 [screen.h:29](programs/screen.h#L29)
 
   ```
   base = ask[23] & 0x3FFFFFFF;
@@ -492,7 +492,7 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
   95 ตัวอักษร ตัวละ 8 byte 1 byte คือ 1 แถว bit 0 คือ pixel ซ้ายสุด: `0x33` คือ 2 เส้นตั้งของ H และ `0x3F` คือเส้นขวาง
 
-- 5.2 [screen.h:34](programs/screen.h#L34)
+- 5.2 [screen.h:39](programs/screen.h#L39)
 
   ```
   const u8 *glyph = font[c - ' '];
@@ -505,7 +505,7 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
   `glyph[y] >> x & 1` คือ bit ของ pixel นั้น: 1 เขียนสีตัวอักษร `INK` 0 เขียนสีพื้น `GROUND` ครบ 64 pixel ได้ 1 ตัวอักษร
 
-- 5.3 [screen.h:47](programs/screen.h#L47)
+- 5.3 [screen.h:52](programs/screen.h#L52)
 
   ```
   if (c == '\n' || column == COLUMNS) { column = 0; row++; }
@@ -515,7 +515,7 @@ Framebuffer คือ memory ที่ถูกส่งไปแสดงบน
 
   `column` กับ `row` คือตำแหน่ง cursor วาดแล้ว `column++` เจอ '\n' หรือครบ 80 ตัวอักษร จึงไป column 0 ของแถวถัดไป
 
-- 5.4 [screen.h:40](programs/screen.h#L40)
+- 5.4 [screen.h:45](programs/screen.h#L45)
 
   ```
   u64 end = base + (HEIGHT - 8) * pitch;
@@ -786,7 +786,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
 **Code**
 
-- 8.1 [sd.h:34](programs/sd.h#L34)
+- 8.1 [sd.h:52](programs/sd.h#L52)
 
   ```
   command(0x00000000, 0);
@@ -802,27 +802,27 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
   byte บนสุดคือหมายเลข command: `0x08020000` คือ CMD8 `0x29020000` คือ ACMD41 วนจน bit 31 ของคำตอบเป็น 1 คือ card พร้อม แล้ว CMD3 ให้ RCA และ CMD7 เลือก card
 
-- 8.2 [sd.h:50](programs/sd.h#L50)
+- 8.2 [sd.h:67](programs/sd.h#L67)
 
   ```
-  BLOCKS = 1 << 16 | 512;
   command(0x11220010, block * unit);
-  while (!(INTERRUPT & 0x20)) {}
+  if (!comes(0x20)) return 0;
   for (int i = 0; i < 128; i++) w[i] = DATA;
+  return comes(2);
   ```
 
-  `0x11220010` คือ CMD17 argument คือ block ที่ต้องการ รอจน controller แจ้งว่าข้อมูลมาแล้ว (`0x20`) แล้วอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte
+  `0x11220010` คือ CMD17 argument คือ block ที่ต้องการ `comes` รอ bit ที่บอก ไม่เกิน 1 วินาที และตอบ 0 ถ้าเกิด error `0x20` คือข้อมูลมาแล้ว จากนั้นอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte `comes(2)` คือรับครบและ checksum ถูก
 
-- 8.3 [sd.h:59](programs/sd.h#L59)
+- 8.3 [sd.h:74](programs/sd.h#L74)
 
   ```
   command(0x18220000, block * unit);
-  while (!(INTERRUPT & 0x10)) {}
+  if (!comes(0x10)) return 0;
   for (int i = 0; i < 128; i++) DATA = w[i];
-  while (!(INTERRUPT & 2)) {}
+  return comes(2);
   ```
 
-  `0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `INTERRUPT & 2` คือ card เก็บข้อมูลเสร็จแล้ว
+  `0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `comes(2)` คือ card เก็บข้อมูลเสร็จแล้ว
 
 **To do**
 
@@ -905,7 +905,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
   โครงนี้ยาว 32 byte เท่ากับ 1 entry จึงใช้อ่านข้อมูลใน block ได้โดยตรง `name` คือชื่อ 8 + 3 ตัวอักษร `high` กับ `low` รวมกันเป็น cluster แรก `size` คือขนาดเป็น byte
 
-- 9.4 [fat.h:29](programs/fat.h#L29)
+- 9.4 [fat.h:31](programs/fat.h#L31)
 
   ```
   u32 block = disk.fat + cluster / 128;
@@ -990,7 +990,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
   `find` แปลง note.txt เป็น NOTE TXT แล้วหา entry `file_read` อ่านตาม cluster chain จนครบ `e->size` byte จากนั้น `print` ทั้งไฟล์
 
-- 10.3 [fat.h:76](programs/fat.h#L76)
+- 10.3 [fat.h:93](programs/fat.h#L93)
 
   ```
   do if (++c > disk.last) return 0; while (next(c));
@@ -1076,7 +1076,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:528](programs/pi.py#L528)
+- 11.1 [pi.py:701](programs/pi.py#L701)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",

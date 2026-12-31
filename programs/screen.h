@@ -21,12 +21,17 @@ static void box(u32 x, u32 y, u32 w, u32 h, u32 colour) {
 static void clear(void) { box(0, 0, WIDTH, HEIGHT, GROUND); column = row = 0; }
 
 static void screen_on(void) {
-    while (REG(MAILBOX + 0x18) & 0x80000000) {}     // the mailbox is full
-    REG(MAILBOX + 0x20) = (u32)(u64)ask | 8;        // where the request lies, for channel 8
-    while (REG(MAILBOX + 0x18) & 0x40000000) {}     // no answer yet
-    (void)REG(MAILBOX);
+    u32 begin = micros(), answer = 0, mine = (u32)(u64)ask | 8;             // where the request lies, for channel 8
+    while (REG(MAILBOX + 0x38) & 0x80000000 && micros() - begin < 1000000) {}           // the one we write to is full
+    REG(MAILBOX + 0x20) = mine;
+    while (answer != mine && micros() - begin < 1000000)                    // an answer for another channel is not ours
+        if (!(REG(MAILBOX + 0x18) & 0x40000000)) answer = REG(MAILBOX);     // else: empty, no answer yet
     base = ask[23] & 0x3FFFFFFF;                    // the answer is a bus address
     pitch = ask[28];
+    if (answer != mine || ask[1] != 0x80000000 || !ask[24] || !base || !pitch) {      // a picture has a size
+        base = 0x10000000; pitch = WIDTH * 4;       // no picture: draw into RAM that nobody uses, not over the kernel
+        if (REG(UART + 0x30) & 1) say("no picture from the firmware\n");
+    }
     clear();
 }
 

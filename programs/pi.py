@@ -27,9 +27,18 @@ def programs(which):                                        # "6", "06" or "06-k
     n = f"{int(which):02d}" if which.isdigit() else which
     return [p for p in ALL if (p == n or p.startswith(n + "-")) and p not in HELPERS] or sys.exit(f"no program {which}. There are: " + ", ".join(p for p in ALL if p not in HELPERS))
 
-def build(name):
+def build(name, changes=()):                                # changes: (file, what stands there, what shall stand there), in a copy: to show what the program does when something is wrong
+    if changes:
+        there = tempfile.mkdtemp(prefix="changed-", dir=work)
+        for f in glob.glob(os.path.join(here, "*.[chS]")) + [os.path.join(here, "uart.inc"), os.path.join(here, "vectors.inc"), os.path.join(here, "link.ld")]: shutil.copy(f, there)
+        for f, a, b in changes:
+            p = os.path.join(there, f); s = open(p, encoding="utf-8").read(); assert s.count(a) == 1, (f, a); open(p, "w", encoding="utf-8").write(s.replace(a, b))
+        try: return build_from(there, name, os.path.join(work, name + "-changed"))
+        finally: shutil.rmtree(there)
     if name == "12-bootloader": build("03-uart")            # the kernel that it carries
-    base = os.path.join(work, name); source = next(name + e for e in (".c", ".S") if os.path.exists(os.path.join(here, name + e))); parts = [source] + ["start.S"] * source.endswith(".c"); script = open(os.path.join(here, "link.ld")).read()
+    return build_from(here, name, os.path.join(work, name))
+def build_from(here, name, base):
+    source = next(name + e for e in (".c", ".S") if os.path.exists(os.path.join(here, name + e))); parts = [source] + ["start.S"] * source.endswith(".c"); script = open(os.path.join(here, "link.ld")).read()
     if name in HIGH: script = script.replace("0x80000;", "0x1000000;")     # it runs there, see HOME in boot.h and start.S
     open(base + ".ld", "w").write(script)
     for p in parts:
@@ -49,7 +58,11 @@ def attached(card, *how):                                   # Mac. how: noMount,
     out = sh("diskutil", "image", "attach", "--nobrowse", *("--" + h for h in how), card) if new else sh("hdiutil", "attach", "-imagekey", "diskimage-class=CRawDiskImage", "-nobrowse", *("-" + h.lower() for h in how), card)
     disk = re.search(r"/dev/disk\d+", out)[0]; time.sleep(.3)
     try: yield disk
-    finally: sh("diskutil", "eject", disk)
+    finally:
+        for left in range(9, -1, -1):                       # now and then the Mac still looks at the disk
+            if subprocess.run(["diskutil", "eject", disk], capture_output=True).returncode == 0: break
+            if not left: raise OSError(f"{card} is still attached as {disk}")
+            time.sleep(.5)
 def volume(disk): return re.search(r"Mount Point: +(/\S.*)", sh("diskutil", "info", disk + "s1"))[1]
 def make_card(card, files):                                 # one FAT32 partition of 511 MB, clusters of 4 KB
     first, blocks = 2048, 1 << 20; mbr = bytearray(512); mbr[446:462] = bytes([0, 0xFE, 0xFF, 0xFF, 0x0C, 0xFE, 0xFF, 0xFF]) + first.to_bytes(4, "little") + (blocks - first).to_bytes(4, "little"); mbr[510:] = b"\x55\xaa"
@@ -89,7 +102,7 @@ def card_for(name):
         a, hangs, works = (summed(build(n) + ".img") for n in ("03-uart", "01-kernel", "13-works")); wrong = bytearray(works); wrong[100] ^= 1
         for more, b in (("-works", works), ("-wrong", wrong), ("", hangs)): make_card(os.path.join(work, name + more + ".card"), {"KERNELA.IMG": a, "KERNELB.IMG": b})
         return p
-    if name == "21-egg": return make_card(p, user_programs())
+    if name == "21-egg": return make_card(p, {**user_programs(), "BIG.TXT": b"x" * 70000})
     return make_card(p, {"HELLO.TXT": b"hello from outside\n", "LONG.TXT": LONG})
 
 def board(name, base, card=None):                           # what is plugged into the emulated board
@@ -159,7 +172,9 @@ def gpio(pi):
 def uart(pi): s = pi.hears("\n"); return s == "Hello\n", f"serial line: {s!r}"
 def framebuffer(pi):
     time.sleep(1.5); ask = symbol(pi.base, "ask"); code, first, pitch = (pi.word(ask + 4 * i) for i in (1, 23, 28)); w, h, px = pi.picture(); at = lambda x, y: tuple(px[(y * w + x) * 3:][:3])
-    return (w, h) == (640, 480) and at(320, 240) == (255, 255, 255) and at(5, 5) == (0x20, 0x60, 0xC0), f"answer {code:#x}, base {first:#x}, pitch {pitch}, picture {w} x {h}, 0x2060C0 is shown as rgb{at(5, 5)}"
+    pi.__exit__(); base = build("10-files", [("screen.h", "0x40001, 8", "0x4FFFF, 8")])            # the firmware does not know this tag: no picture. The kernel lives on, and says so
+    with Pi("10-files", base) as no: said = no.hears("firmware\n", 5); no.types("help\r"); time.sleep(4); lives = no.word(0x80000) == int.from_bytes(open(base + ".img", "rb").read(4), "little")
+    return (w, h) == (640, 480) and at(320, 240) == (255, 255, 255) and at(5, 5) == (0x20, 0x60, 0xC0) and said == "no picture from the firmware\n" and lives, f"answer {code:#x}, base {first:#x}, pitch {pitch}, picture {w} x {h}, 0x2060C0 is shown as rgb{at(5, 5)}; a firmware without a picture: {said!r}, kernel {'whole' if lives else 'WRITTEN OVER'}"
 def console(pi):
     s = pi.shows("ready"); want = [f"line {n}" for n in range(45, 101)] + ["0123456789" * 8, "0123456789", "ready"]
     return s[-len(want):] == want or s[:len(want)] == want, f"{len(s)} rows, the first says {s[0]!r}, the last {s[-1]!r}, a long line goes on in the next row"
@@ -172,13 +187,53 @@ def shell(pi):
     return ok and after == [">"] and edge, " / ".join(s[:5]) + f" / after clear: {after}; backspace over the edge of the screen {'ok' if edge else 'WRONG'}"
 def sdcard(pi):
     s = pi.hears("\n").strip(); block = open(os.path.join(work, "08-sdcard.card"), "rb").read(512 * 10)[-512:]; same = block == bytes(i * 7 & 255 for i in range(512))
-    return s == "CMD8 1aa end 55aa type 0c block 9 wrong 000" and same, s + (", and this computer finds the block in the image" if same else ", but the image does not have it")
+    pi.__exit__(); short = os.path.join(work, "08-short.card"); open(short, "wb").write(bytes(510) + b"\x55\xaa" + bytes(4096 - 512)); bad = {}         # no card at all; and one that ends before block 9
+    for what, card, last in (("no card", None, "answer it\n"), ("a card of 8 blocks", short, "answering\n")):
+        with Pi("08-sdcard", pi.base, card) as wrong: bad[what] = wrong.hears("answer ... \n", 25).strip().replace("\n", " / ")
+    ok = bad["no card"] == "CMD8 000 no card, or it does not answer" and bad["a card of 8 blocks"].endswith("the card gave an error, or stopped answering")
+    return s == "CMD8 1aa end 55aa type 0c block 9 wrong 000" and same and ok, s + (", and this computer finds the block in the image" if same else ", but the image does not have it") + f"; {bad}"
 def fat32(pi):
-    s = pi.hears("sum  ... \n"); l = s.strip().split("\n"); return "HELLO   TXT" in s and f"size {len(LONG):06x}" in s and s.endswith(f"end, sum {sum(LONG):08x}\n") and l[-1].count(">") == 2, " / ".join(l)
+    s = pi.hears("sum  ... \n"); l = s.strip().split("\n"); pi.__exit__(); bad = {}
+    for name in ("LONG.TXT", None):
+        card = card_for("09-fat32"); circle(card, name)
+        with Pi("09-fat32", pi.base, card) as wrong: bad[name] = wrong.hears("sum  ... \n" if name is None else "broken chain\n", 8).strip().split("\n")
+    file, root = bad.values(); ok = file[-1] == "0006 > broken chain" and root[-1] == l[-1]
+    return "HELLO   TXT" in s and f"size {len(LONG):06x}" in s and s.endswith(f"end, sum {sum(LONG):08x}\n") and l[-1].count(">") == 2 and ok, " / ".join(l) + f"; a file in a circle: {file[-1][:60]!r}; the root in a circle: {'it ends' if root[-1] == l[-1] else 'NO END'}"
+def circle(card, name):                                     # the first cluster of this file (None: of the root directory) leads to itself
+    sys.path.insert(0, here); from tree_proof import Fat, le
+    with open(card, "r+b") as f:
+        fat = Fat(f); first = {n: le(e[20:22]) << 16 | le(e[26:28]) for n, _, e, _ in fat.entries(fat.root)}.get(name, fat.root)
+        for k in range(fat.copies): f.seek((fat.fat + k * fat.length) * 512 + 4 * first); f.write(first.to_bytes(4, "little"))
+        if name is None:                                    # no place may say "the end": each free one is "deleted" now
+            for i in range((fat.data + (fat.root - 2) * fat.per) * 512, (fat.data + (fat.root - 1) * fat.per) * 512, 32):
+                f.seek(i)
+                if f.read(1) == b"\0": f.seek(i); f.write(b"\xe5")
 def files(pi):
     card = os.path.join(work, "10-files.card"); pi.shows(">"); pi.types("write note.txt kept on the card\r"); one = pi.shows("written"); pi.types("ls\r"); listed = pi.shows("NOTE    TXT"); pi.__exit__()
     with Pi("10-files", pi.base, card) as again: again.shows(">"); again.types("cat note.txt\r"); two = again.shows("kept on")
-    clean, text = judge(card, "NOTE.TXT"); return "written" in one and "NOTE    TXT 17" in listed and "kept on the card" in two and text == "kept on the card\n" and clean, f"after power off and on: {[l for l in two if 'kept' in l]}; this computer reads {text!r}, its fsck says {'clean' if clean else 'NOT clean'}"
+    full = make_card(os.path.join(work, "10-files-full.card"), {"BIG.TXT": b"x" * 70000}); before = root_full(full)          # the directory has no place left
+    with Pi("10-files", pi.base, full) as pi: pi.shows(">"); pi.types("write new.txt one\r"); no = pi.shows("is full"); pi.types("clear\r"); time.sleep(1); pi.types("cat big.txt\r"); big = pi.shows("too big")
+    left = root_full(full) - before; whole = judge(full, "BIG.TXT")[0]; refused = any("the card is full" in l for l in no) and any("too big" in l for l in big)
+    odd = os.path.join(work, "10-files-odd.card"); odd_card(odd)
+    with Pi("10-files", pi.base, odd) as pi: pi.shows(">"); pi.types("write new.txt one\r"); pi.shows("written")
+    kept = odd_card(odd, look=True)
+    clean, text = judge(card, "NOTE.TXT"); return refused and left == 0 and kept and whole and "written" in one and "NOTE    TXT 17" in listed and "kept on the card" in two and text == "kept on the card\n" and clean, f"after power off and on: {[l for l in two if 'kept' in l]}; this computer reads {text!r}, its fsck says {'clean' if clean else 'NOT clean'}; no place in the directory: refused {refused}, {left} clusters lost, fsck {'clean' if whole else 'NOT clean'}; the top 4 bits of the FAT and an FSInfo in block 7 {'as they have to be' if kept else 'WRONG'}"
+def odd_card(card, look=False):                             # FSInfo in block 7, something else in block 1, and top bits in the FAT that nobody may change. look: is all that right after a write?
+    sys.path.insert(0, here); from tree_proof import Fat, le
+    if not look: make_card(card, {})
+    with open(card, "r+b") as f:
+        fat = Fat(f); part = 2048; info = fat.read(part + 1)
+        if look: table = [le(fat.table[i:i + 4]) for i in range(8, 200, 4)]; return fat.read(part + 1) == b"not yours" + bytes(503) and fat.read(part + 7)[488:496] == b"\xff" * 8 and all(e >> 28 == 5 for e in table) and any(e == 0x5FFFFFFF for e in table)
+        f.seek((part + 7) * 512); f.write(info); f.seek((part + 1) * 512); f.write(b"not yours" + bytes(503)); f.seek(part * 512 + 48); f.write(b"\x07\0")
+        for k in range(fat.copies):
+            for c in range(2, 50): f.seek((fat.fat + k * fat.length) * 512 + 4 * c); f.write((le(fat.table[4 * c:4 * c + 4]) & 0x0FFFFFFF | 5 << 28).to_bytes(4, "little"))
+def root_full(card):                                        # puts an empty file into every free place of the root directory; how many clusters are in use
+    sys.path.insert(0, here); from tree_proof import Fat, le
+    with open(card, "r+b") as f:
+        fat = Fat(f); at = (fat.data + (fat.chain(fat.root)[-1] - 2) * fat.per) * 512; f.seek(at); places = f.read(fat.per * 512)
+        for i in range(0, len(places), 32):
+            if places[i] in (0, 0xE5): f.seek(at + i); f.write(f"FULL{i // 32:04}TXT".encode() + b"\x20" + bytes(20))
+        return sum(le(fat.table[i:i + 4]) & 0x0FFFFFFF != 0 for i in range(0, len(fat.table), 4))
 def egg(pi):
     card = os.path.join(work, "21-egg.card"); said = []; clock = lambda: (re.findall(r"\d\d:\d\d:\d\d$", pi.screen()[0]) or [""])[0]
     def has(what, limit=20): s = pi.shows(what, limit); said.append(any(what in l for l in s)); return s
@@ -190,6 +245,7 @@ def egg(pi):
     has("> echo typed while the clock runs"); two = clock(); ticks = "" < one < two
     command("ls", "PEEK    BIN"); command("write note.txt kept on the card", "written")
     command("run hello.bin", "hello from EL0")
+    command("cat big.txt", "bigger than 64 KB"); command("cat none.txt", "no such file")
     pi.types("clear\r"); peek = command("run peek.bin", "stopped: it touched the kernel, class 24 at 00080000")
     refused = "the kernel does not print its memory for me" in peek and "I have read the kernel" not in peek
     command("echo still here", "still here")
@@ -253,7 +309,7 @@ def lying(f):                                               # an IPv4 frame that
     while total >> 16: total = (total & 0xFFFF) + (total >> 16)
     head[10:12] = (~total & 0xFFFF).to_bytes(2, "big"); return f[:14] + bytes(head) + f[34:]
 
-def reset(f):                                               # the same segment as a RST without data, with a number that is far too old
+def false_reset(f):                                               # the same segment as a RST without data, with a number that is far too old
     ip = bytearray(f[14:34]); ip[2:4] = b"\0\x28"; ip[10:12] = b"\0\0"; t = bytearray(f[34:54]); t[4:8] = (int.from_bytes(t[4:8], "big") - 1000000 & 0xFFFFFFFF).to_bytes(4, "big"); t[12:14] = b"\x50\x04"; t[16:18] = b"\0\0"
     def checksum(b):
         n = sum(struct.unpack(f">{len(b) // 2}H", b))
@@ -285,7 +341,7 @@ def bad_wire(folder, done, asked_at):                                 # a bad ne
                     if offers <= 3: continue
                 if ip and f[23] == 6 and int.from_bytes(f[16:18], "big") > 40:       # TCP with data
                     data += 1
-                    if data == 2: done.append("sent a false RST"); send(reset(f))
+                    if data == 2: done.append("sent a false RST"); send(false_reset(f))
                     if data == 3: done.append("lost a segment"); continue
                     if data == 6: held = f; continue
                     if data == 9: done.append("damaged a segment"); f = f[:-1] + bytes([f[-1] ^ 1])
@@ -479,6 +535,122 @@ def network(pi):
           and "wrong sum, nothing" in texts["/flip"] and "too long" not in texts["/flip"] and "not as long" in texts["/huge"] and "not as long" in texts["/cut"] and "HTTP 404: no file" in texts["/none"] and "GET /good HTTP/1.0" in asked and f"GET {long} HTTP/1.0" in asked)
     short = lambda s: " / ".join(s.strip().split("\n")[4:])
     return ok, f"mac, ip 10.0.2.15; clean: {short(clean)}; bad wire ({', '.join(done)}): {short(rough)}; " + "; ".join(f"{p}: {short(s)}" for p, s in texts.items() if p != "a hub") + f"; a hub: {'named' if 'this is a hub' in texts['a hub'] else texts['a hub']!r}; {'' if settings else 'WRONG settings of the controller ' + str(board_is[0]) + '; '}a played RTL8153 at high speed: {'second configuration, waits for the link, NYET, damaged packets, frames of 1024' if played else repr(text)}"
+SPLIT = r'''// A model of the controller, of a high speed hub at address 1 and of a low speed keyboard at its port 3 (address 2). Time is counted, not real
+#include "pi.h"
+static u32 now; static volatile u32 cells[1024];
+static volatile u32 *reg(u64 a);
+static u32 model_time(void) { return ++now; }
+static void model_rest(u32 us) { now += us; }
+#undef REG
+#define REG(a) (*reg(a))
+#define micros model_time
+#define rest model_rest
+static void print_char(char c) {}
+#include "usb.h"
+#define CELL(r) cells[((r) - USB) / 4]
+
+static const char *broken;                          // the first rule that was not kept
+static void rule(int kept, const char *what) { if (!kept && !broken) broken = what; }
+enum { EMPTY, WAITING, OLD, R_ACK, R_NAK, R_DATA, R_ERR };
+static struct { u32 state, at, what, len, pid, from, frame, fetched; u8 data[8]; } tt[2];       // the two places of the hub: for endpoint 0, for interrupts
+static u32 starts, runs, cleared, no_room, naks, lose, skip, late, bad, keys;        // what happened, and what shall go wrong
+static u8 ask[8], answer[18]; static u32 sent, device_pid, key_pid;
+
+static void device(u32 k, u32 in, u32 pid) {        // the hub speaks to the keyboard
+    tt[k].what = R_ACK; tt[k].len = 0; runs++;
+    if (k) {
+        tt[k].what = !keys ? R_NAK : bad ? (bad--, R_ERR) : R_DATA;
+        if (tt[k].what != R_DATA) return;
+        tt[k].len = 8; tt[k].pid = key_pid; for (int i = 0; i < 8; i++) tt[k].data[i] = i == 2 ? keys : 0;
+        key_pid = 2 - key_pid; keys++;              // it has its receipt, from the hub
+    } else if (pid == SETUP) { for (int i = 0; i < 8; i++) ask[i] = dma[i]; sent = 0; device_pid = DATA1; }
+    else if (in && naks) { naks--; tt[k].what = R_NAK; }
+    else if (in) {
+        u32 left = ask[6] - sent; tt[k].what = R_DATA; tt[k].len = left < 8 ? left : 8; tt[k].pid = device_pid;
+        for (u32 i = 0; i < tt[k].len; i++) tt[k].data[i] = answer[sent + i];
+        sent += tt[k].len; device_pid = 2 - device_pid;
+    }
+}
+static u32 transaction(u32 c, u32 split) {          // what HAPPENED says after it
+    u32 size = CELL(SIZE), n = size & 0x7FFFF, pid = size >> 29 & 3, in = c >> 15 & 1, k = (c >> 18 & 3) == INTERRUPT;
+    if (k) while ((now / 125 & 1) != (c >> 29 & 1)) now++;          // it waits for its microframe
+    u32 micro = now / 125 & 7, frame = now / 1000;
+    now += 5;
+    if (!(split >> 31)) {                           // to the hub itself
+        rule((c >> 22 & 127) == 1, "no split for the keyboard");
+        if (pid == SETUP && dma[1] == 8) {          // CLEAR_TT_BUFFER, table 11-18
+            rule(dma[0] == 0x23 && dma[2] == 2 << 4 && !(dma[3] & 0x7F) && dma[4] == 1 && !dma[5] && !dma[6], "CLEAR_TT_BUFFER");
+            cleared |= 1 << (dma[3] >> 7); tt[0].state = EMPTY;
+        }
+        return DONE | ACKED;
+    }
+    rule((split & 0x7F) == 3 && (split >> 7 & 0x7F) == 1 && (split >> 14 & 3) == 3, "HCSPLT");
+    rule(c >> 17 & 1 && (c >> 22 & 127) == 2, "low speed bit, address");
+    if (!(split >> 16 & 1)) {                       // start split
+        starts++;
+        if (k) rule(micro != 6, "a start in microframe 6");
+        if (!k && no_room) { no_room--; return NAKED; }
+        if (!k && tt[k].state == WAITING) return ACKED;             // it has this one already
+        device(k, in, pid); tt[k].state = WAITING; tt[k].from = micro; tt[k].frame = frame; tt[k].fetched = 8;
+        tt[k].at = k ? micro + 2 + late : now + 300;
+        return ACKED;
+    }
+    rule(in || !n, "data in a complete split");
+    if (k) {                                        // the result can be fetched from the second microframe after the start on
+        rule(tt[k].fetched != micro, "two in one microframe"); tt[k].fetched = micro;
+        if (frame != tt[k].frame || micro < tt[k].at || micro > tt[k].from + 4 || tt[k].state != WAITING) return NOTYET;
+    } else if (tt[k].state == EMPTY) return STALLED;
+    else if ((int)(now - tt[k].at) < 0) return NOTYET;
+    tt[k].state = OLD;
+    if (lose && !(skip && skip--)) { lose--; return GARBLED; }
+    if (tt[k].what == R_NAK) return NAKED;
+    if (tt[k].what == R_ERR) return GARBLED;
+    if (tt[k].what == R_ACK) return DONE | ACKED;
+    if (tt[k].pid != pid) return 1 << 10;           // data toggle error
+    for (u32 i = 0; i < tt[k].len; i++) dma[i] = tt[k].data[i];
+    CELL(SIZE) = size - tt[k].len;
+    return DONE | ACKED;
+}
+static volatile u32 *reg(u64 a) {                   // first what the last write has set going
+    static volatile u32 other;
+    now++;
+    if (a < USB || a >= USB + 4096) { other = 0; return &other; }
+    if (CELL(HAPPENED) == 0xFFFFFFFF) CELL(HAPPENED) = 0;
+    u32 c = CELL(CHANNEL);
+    if (c >> 31) { CELL(CHANNEL) = c & 0x7FFFFFFF; CELL(HAPPENED) = HALTED | transaction(c, CELL(SPLIT)); }
+    CELL(FRAME) = now / 125 & 0x3FFF;
+    return &CELL(a);
+}
+static void result(const char *what, int right) { say(what); say(broken ? " WRONG: " : right ? " ok\n" : " WRONG\n"); if (broken) { say(broken); say("\n"); } broken = 0; }
+
+void main(void) {
+    uart_on(); u8 got[18], now_[8]; int same;
+    struct device *hub = &devices[0], *k = &devices[1];
+    hub->used = 1; hub->kind = HUB; hub->speed = HIGH; hub->packet = 64;
+    k->used = 1; k->kind = KEYBOARD; k->speed = LOW; k->packet = 8; k->tt_hub = 1; k->tt_port = 3; k->ep = 1; k->size = 8;
+    for (int i = 0; i < 18; i++) answer[i] = i * 13 + 1;
+    #define READ (same = request(k, 0x80, 6, 0x100, 0, got, 18) == 18, ({ for (int i = 0; i < 18; i++) same &= got[i] == answer[i]; }), same)
+    same = READ; result("descriptor", same && runs == 5 && starts == 5);
+    runs = 0; naks = 3; no_room = 2; same = READ; result("NAK, no room", same && runs == 8);
+    int each = 1;                                   // the answer to a complete split is lost twice, in each of the five steps
+    for (u32 step = 0; step < 5; step++) {
+        for (int i = 0; i < 18; i++) got[i] = 0;
+        runs = 0; skip = step; lose = 2;
+        each &= READ; each &= runs == 5 && !lose;
+    }
+    result("lost answers", each);
+    cleared = 0; lose = 1000; same = request(k, 0x80, 6, 0x100, 0, got, 18) < 0; lose = 0; result("given up, buffer cleared", same && cleared == 3);
+    same = READ; result("and it works again", same);
+    same = 1; for (int i = 0; i < 40; i++) { now += 37 * i; same &= poll(k, now_, 8) == NAK; } result("no key", same);
+    same = 1; for (int i = 0; i < 40; i++) { now += 37 * i; keys = i + 4; late = i & 1; same &= poll(k, now_, 8) == 8 && now_[2] == i + 4; } result("keys", same);
+    keys = 9; bad = 1; same = poll(k, now_, 8) == FAILED && poll(k, now_, 8) == 8 && now_[2] == 9; result("ERR, then the same key", same);
+    lose = 1; same = poll(k, now_, 8) < 0 && poll(k, now_, 8) < 0 && poll(k, now_, 8) == 8; result("a lost report: one more is refused, then in step", same);
+    say("end\n");
+}
+'''
+def split():                                                # usb.h itself, with this model in place of the registers
+    base = build("19-keyboard", [("19-keyboard.c", open(os.path.join(here, "19-keyboard.c"), encoding="utf-8").read(), SPLIT)])
+    with Pi("03-uart", base) as pi: return pi.hears("end\n", 30).strip().split("\n")[:-1]
 def usb_keyboard(pi):                                       # through a hub; unplugged and plugged in again, the hub too
     def until(what, limit=10):                              # all that came until these words
         end = time.time() + limit; s = ""
@@ -488,6 +660,7 @@ def usb_keyboard(pi):                                       # through a hub; unp
         for k in keys: pi.ask("sendkey " + k); time.sleep(.25)
     def plug(what, port, name): pi.ask(f"device_add {what},id={name},bus=usb-bus.0,port={port}")
     start = until("port 1.2 0627:0001 full speed keyboard\n"); seen = {}
+    said = split(); seen["split transactions, in the model"] = len(said) == 9 and all(l.endswith(" ok") for l in said); model = f"; split transactions against a model: {len(said)} cases" + "".join(", " + l for l in said if not l.endswith(" ok"))
     press("shift-h", "e", "l", "l", "o", "spc", "shift-1", "shift-slash", "7", "x", "backspace", "ret"); one = pi.says(.5)
     seen["shift and symbols"] = one == "Hello !?7x\b \b\n"
     pi.ask("sendkey a 1200"); held = pi.says(2)             # held down: once, after half a second again and again
@@ -496,7 +669,7 @@ def usb_keyboard(pi):                                       # through a hub; unp
     pi.m.settimeout(20)
     try: plug("usb-kbd", "1.2", "second")
     except TimeoutError:                                    # QEMU 8.2 stands still when something is plugged into a hub again; 11 does it
-        wrong = [k for k, v in seen.items() if not v]; return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; unplugged; this QEMU stands still when it is plugged in again, so the rest is not tried" + (f"; NOT: {wrong}" if wrong else "")
+        wrong = [k for k, v in seen.items() if not v]; return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; unplugged; this QEMU stands still when it is plugged in again, so the rest is not tried" + model + (f"; NOT: {wrong}" if wrong else "")
     back = until("keyboard\n"); press("shift-a", "g", "a", "i", "n"); two = pi.says(.5)
     seen["plug again"] = "port 1.2 0627:0001 full speed keyboard" in back and two == "Again"
     for name in ("second", "mouse", "hub"): pi.ask("device_del " + name)
@@ -506,7 +679,7 @@ def usb_keyboard(pi):                                       # through a hub; unp
     seen["hub behind hub"] = "port 1.3 0409:55aa full speed hub" in deep and three == "two_"
     seen["at the start"] = "port 1 0409:55aa full speed hub" in start and "not used" in start and "port 1.2 0627:0001 full speed keyboard" in start
     wrong = [k for k, v in seen.items() if not v]
-    return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; after unplug and plug {two!r}; behind two hubs {three!r}" + (f"; NOT: {wrong}" if wrong else "")
+    return not wrong, f"through a hub, typed {one!r}; 'a' held 1.2 s gave {len(held)}; after unplug and plug {two!r}; behind two hubs {three!r}" + model + (f"; NOT: {wrong}" if wrong else "")
 def tree(pi):                                               # in a file of its own: three cards and many commands
     sys.path.insert(0, here); import tree_proof; return tree_proof.proof(sys.modules[__name__], pi)
 PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer": framebuffer, "05-console": console, "06-keyboard": keyboard, "07-shell": shell, "08-sdcard": sdcard, "09-fat32": fat32, "10-files": files, "10-tree": tree, "11-level": level,
