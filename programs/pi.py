@@ -186,7 +186,7 @@ PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer
 
 def prove(which):
     bad = 0; print("in the emulator, QEMU raspi3ap:")
-    for name in [p for w in which for p in programs(w)] or PROOFS:
+    for name in [p for w in which for p in programs(w)] or sorted(PROOFS):
         base = build(name)
         try:
             with Pi(name, base, card_for(name) if name in CARDS else None) as pi: ok, text = PROOFS[name](pi)
@@ -205,6 +205,65 @@ def real_card(name):
         shutil.copy(os.path.join(work, f), to)
     shutil.copy(os.path.join(here, "config.txt"), to); shutil.copy(build(name) + ".img", os.path.join(to, "kernel8.img"))
     return f"{to}\nCopy these {len(os.listdir(to))} files onto an SD card with one FAT32 partition. Serial line: GPIO 14 and 15, 115200 baud, 3.3 V. Nobody has tried {name} on a real board yet: please tell us what you see."
+
+def thai(pi):                                               # every cell of 10 x 22 pixels on the screen is compared with the font
+    font, forms = {}, {}
+    for l in open(os.path.join(here, "thai-font.h"), encoding="utf-8"):
+        if not l.startswith("    {0x"): continue
+        rows, label = l.split("},  // "); code = int(label[2:6], 16); r = tuple(int(v, 16) for v in re.findall(r"0x(\w{3})", rows))
+        if "." in label[7:] and len(label.split()) == 3: forms[chr(code) + "-"] = r             # ญ- is ญ without its foot
+        elif "not a character" not in label: font[chr(code)] = r
+    letters = [chr(c) for c in (*range(0x0E01, 0x0E3B), *range(0x0E3F, 0x0E5C))]
+    if not all(any(font[c]) for c in letters) or len({font[c] for c in letters}) != len(letters): return False, "thai-font.h: a Thai glyph is empty, or two are the same"
+    blank = (0,) * 22
+    def cell(spec):                                         # "ป ี<2 ่<2": the letter, then marks. <2: two pixels to the left; v: 5 down
+        first, *marks = spec.split("|"); rows = list(forms[first] if first in forms else font[first])
+        for m in marks:
+            g = re.match(r"(.)(?:<(\d))?(v?)", m); down = 5 if g[3] else 0
+            for j in range(down, 22): rows[j] |= font[g[1]][j - down] >> int(g[2] or 0)
+        return tuple(rows)
+    def line(*parts): return [c for p in parts for c in ([cell(x) for x in p] if isinstance(p, list) else [font[x] for x in p])]     # text, or [cells with marks]
+    def screen():
+        w, h, px = pi.picture(); white = [[px[(y * w + x) * 3:][:3] == b"\xff\xff\xff" for x in range(w)] for y in range(462)]
+        return [[tuple(sum(white[r * 22 + j][c * 10 + i] << i for i in range(10)) for j in range(22)) for c in range(64)] for r in range(21)]
+    def full(rows): return [r + [blank] * (64 - len(r)) for r in rows] + [[blank] * 64] * (21 - len(rows))
+    wrong = []
+    def expect(what, rows, first=0, limit=8):               # these rows, from row "first" on; from row 0 also: nothing else
+        want = full(rows) if first == 0 else [r + [blank] * (64 - len(r)) for r in rows]; end = time.time() + limit
+        while True:
+            got = screen()[first:first + len(want)]
+            if got == want: return
+            if time.time() > end: break
+        r, c = next((r, c) for r in range(len(want)) for c in range(64) if got[r][c] != want[r][c]); wrong.append(f"{what}: row {first + r}, column {c}")
+    def types(b): pi.p.stdin.write(b if isinstance(b, bytes) else b.encode()); pi.p.stdin.flush()
+
+    words = "ปี่ ฟ้า ญู ฐุ น้ำ กี่ ที่ ผู้ ใหญ่ เป็น ก็"
+    drawn = line(["ป|ี<2|่<2", " ", "ฟ|้<2v"], "า ", ["ญ-|ู", " ", "ฐ-|ุ", " ", "น|ํ|้"], "า ", ["ก|ี|่", " ", "ท|ี|่", " ", "ผ|ู|้v"], " ใ", ["ห", "ญ|่v"], " เ", ["ป|็<2"], "น ", ["ก|็"])
+    expect("the words at the start", [drawn], first=1)
+    bad = "\ufffd"
+    expect("broken bytes in the program", [line("broken bytes: " + bad + " " + bad * 2 + " " + bad + "! " + bad * 3 + " " + bad + ".")], first=7)
+    def command(what, typed, shown_as_typed, answer):       # after "clear": the command, its answer, the next prompt
+        types("clear\r"); expect("clear", [line("> ")]); types(typed); expect(what, [line("> echo ") + shown_as_typed, answer, line("> ")])
+    command("echo of the words", f"echo {words}\r", drawn, drawn)
+    s = line("ส", ["ว|ั"], "ส", ["ด|ี"]); command("echo สวัสดี", "echo สวัสดี\r", s, s)
+    s = line(["น|ํ|้"], "า ", ["ค|ํ|่"], "า ", ["ส|ิ<2"], "ท", ["ธ|ิ|์"]); command("SARA AM, also typed before the tone", "echo นำ้ ค่ำ สิทธิ์\r", s, s)
+    s = line(["ท|ี"], " ", ["น|้v"], " ก ", ["ป|่<2v"], " ด"); command("backspace", "echo ที่\x7f น้ำ\x7f กุ\x7f ป่า\x7f ดีx\x7f\x7f\r", s, s)
+    s = line("a" + bad + bad + "b" + bad * 2 + "c" + bad); command("broken bytes typed", b"echo a\xff\xe0\xb8b\xc0\xafc\xe0\r", s, s)
+    s = line([" |่v", " |ั"], "a", [" |ุ"], " เ", [" |้v", "ก|ิ", " |ี"]); command("marks without a consonant", "echo ่ัaุ เ้กิี\r", s, s)
+    k = "ก" * 63
+    types("clear\r"); expect("clear", [line("> ")]); types(f"echo {k[:56]}ปี่ข\r")          # ป is in the last column, its marks are typed there
+    expect("the edge", [line("> echo " + k[:56], ["ป|ี<2|่<2"]), line("ข"), line(k[:56], ["ป|ี<2|่<2"], "ข"), line("> ")])
+    types("clear\r"); expect("clear", [line("> ")]); types(f"echo {k[:57]}น้ำ")           # no room for SARA AA: the consonant goes with it
+    expect("SARA AM at the edge", [line("> echo " + k[:57]), line(["น|ํ|้"], "า")])
+    types("\x7f" * 3); expect("backspace back over the edge", [line("> echo " + k[:57])])
+    types("\r"); expect("the answer after it", [line("> echo " + k[:57]), line(k[:57]), line("> ")])
+    types("clear\r" + "x\r" * 10); help_ = line("? try echo, clear")
+    expect("all 21 rows used", [line("> x"), help_] * 10 + [line("> ")])
+    types(f"echo {k[:57]}ปู่"); expect("the line goes over the last row", [help_] + [line("> x"), help_] * 9 + [line("> echo " + k[:57]), line(["ป|ู|่<2v"])])
+    types("\x7f" * 4 + "ญู\r"); s = line(k[:56], ["ญ-|ู"])                   # back over the edge after a scroll, type again, Enter
+    expect("backspace after the screen moved", [line("> echo ") + s, s, line("> ")], first=18)
+    return not wrong, "; ".join(wrong) or "Thai words, marks above and below, SARA AM, backspace, broken bytes, the edge and scrolling: every cell as expected"
+PROOFS["05-thai"] = thai
 
 if __name__ == "__main__":
     what, *rest = sys.argv[1:] or ["help"]
