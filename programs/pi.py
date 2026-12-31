@@ -11,7 +11,7 @@ import contextlib, glob, hashlib, os, re, shutil, socket, struct, subprocess, sy
 here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, ".work"); os.makedirs(work, exist_ok=True)
 HELPERS = {"13-works"}                                      # programs that only another one starts
 HIGH = {"13-menu", "20-network"}                            # bootloaders: they move to HOME, the kernel they load takes their place
-NET = {"url": "", "wire": ""}                               # for 20: the boot file that DHCP names; a folder for the sockets of the wire
+NET = {"url": "", "wire": "", "hub": False}                 # for 20: the boot file that DHCP names; a folder for the sockets of the wire; a hub instead of the adapter
 MAC = sys.platform == "darwin"
 class Missing(Exception): pass                              # something that this emulator does not have
 
@@ -99,6 +99,7 @@ def board(name, base, card=None):                           # what is plugged in
     if name == "19-usb": more = ["-device", "usb-kbd,bus=usb-bus.0,port=1"]
     if name == "19-keyboard": more = [o for d in ("usb-hub,id=hub,port=1", "usb-mouse,id=mouse,port=1.1", "usb-kbd,id=first,port=1.2") for o in ("-device", d + ",bus=usb-bus.0")]
     if name == "20-network":                                # a USB LAN adapter, and behind it a network that QEMU plays
+        if NET["hub"]: return [tool("qemu-system-aarch64"), "-M", "raspi3ap", "-device", "usb-hub,bus=usb-bus.0,port=1", "-kernel", base + ".img"]
         more = ["-device", "usb-net,netdev=n,bus=usb-bus.0,port=1,mac=52:54:00:12:34:56", "-netdev", "user,id=n" + (f",bootfile={NET['url']}" if NET["url"] else "")]
         if NET["wire"]:                                     # every frame for the board goes out through one socket and comes back through another
             for end in ("out", "back"): more += ["-chardev", f"socket,id={end},path={NET['wire']}/{end},server=on,wait=off"]
@@ -252,7 +253,15 @@ def lying(f):                                               # an IPv4 frame that
     while total >> 16: total = (total & 0xFFFF) + (total >> 16)
     head[10:12] = (~total & 0xFFFF).to_bytes(2, "big"); return f[:14] + bytes(head) + f[34:]
 
-def bad_wire(folder, done):                                 # a bad network between QEMU and the board: it loses, turns round and damages frames
+def reset(f):                                               # the same segment as a RST without data, with a number that is far too old
+    ip = bytearray(f[14:34]); ip[2:4] = b"\0\x28"; ip[10:12] = b"\0\0"; t = bytearray(f[34:54]); t[4:8] = (int.from_bytes(t[4:8], "big") - 1000000 & 0xFFFFFFFF).to_bytes(4, "big"); t[12:14] = b"\x50\x04"; t[16:18] = b"\0\0"
+    def checksum(b):
+        n = sum(struct.unpack(f">{len(b) // 2}H", b))
+        while n >> 16: n = (n & 0xFFFF) + (n >> 16)
+        return (~n & 0xFFFF).to_bytes(2, "big")
+    ip[10:12] = checksum(ip); t[16:18] = checksum(bytes(ip[12:20]) + b"\0\x06\0\x14" + bytes(t)); return (f[:14] + bytes(ip) + bytes(t)).ljust(60, b"\0")
+
+def bad_wire(folder, done, asked_at):                                 # a bad network between QEMU and the board: it loses, turns round and damages frames
     ends = []
     for end in ("out", "back"):
         s = socket.socket(socket.AF_UNIX); s.connect(f"{folder}/{end}"); ends.append(s)
@@ -271,10 +280,12 @@ def bad_wire(folder, done):                                 # a bad network betw
             while True:
                 f = exactly(int.from_bytes(exactly(4), "big")); ip = f[12:14] == b"\x08\x00"
                 if ip and f[23] == 17 and f[36:38] == b"\x00\x44":       # DHCP to the board
-                    offers += 1
-                    if offers == 1: done.append("lost a DHCP offer"); continue
+                    offers += 1; asked_at.append(time.time())
+                    if offers == 3: done.append("lost 3 DHCP offers")
+                    if offers <= 3: continue
                 if ip and f[23] == 6 and int.from_bytes(f[16:18], "big") > 40:       # TCP with data
                     data += 1
+                    if data == 2: done.append("sent a false RST"); send(reset(f))
                     if data == 3: done.append("lost a segment"); continue
                     if data == 6: held = f; continue
                     if data == 9: done.append("damaged a segment"); f = f[:-1] + bytes([f[-1] ^ 1])
@@ -285,28 +296,189 @@ def bad_wire(folder, done):                                 # a bad network betw
     threading.Thread(target=work, daemon=True).start()
     return ends
 
+# QEMU has no adapter like the ones one can buy. This kernel is net-usb.h as it is, but its registers are played by the lines below: a
+# controller, and an RTL8153 at high speed as its data sheet and lsusb describe it. It shows our logic, not the timing of a board
+REALTEK = r"""
+#include "pi.h"
+static volatile u32 *reg(u64 a);
+#undef REG
+#define REG(a) (*reg(a))
+#include "net-usb.h"
+static void number(u32 v) { if (v >= 10) number(v / 10); put('0' + v % 10); }
+static volatile u32 r[0x240];
+static const u8 device[18] = { 18, 1, 0x10, 2, 0, 0, 0, 64, 0xDA, 0x0B, 0x53, 0x81, 0x01, 0x30, 1, 2, 6, 2 };
+static const u8 own[39] = { 9, 2, 39, 0, 1, 1, 0, 0xA0, 128,  9, 4, 0, 0, 3, 255, 255, 0, 0,  7, 5, 0x81, 2, 0, 2, 0,  7, 5, 2, 2, 0, 2, 0,  7, 5, 0x83, 3, 2, 0, 8 };
+static const u8 ecm[80] = { 9, 2, 80, 0, 2, 2, 0, 0xA0, 128,  9, 4, TALKS, 0, 1, 2, 6, 0, 5,  5, 0x24, 0, 0x10, 1,  5, 0x24, 6, TALKS, 1,
+    13, 0x24, 15, 3, 0, 0, 0, 0, 0xEA, 5, 0, 0, 0,  7, 5, 0x83, 3, 16, 0, 8,  9, 4, 1, 0, 0, 10, 0, 0, 0,  9, 4, 1, 1, 2, 10, 0, 0, 4,  7, 5, 0x81, 2, 0, 2, 0,  7, 5, 2, 2, 0, 2, 0 };
+static const u8 name[26] = { 26, 3, '0', 0, '0', 0, 'E', 0, '0', 0, '4', 0, 'C', 0, '6', 0, '8', 0, '0', 0, '0', 0, '0', 0, '1' };
+static u32 at, chosen, alt, filter, only_own, plugged = 1, polls, outs, ins, tries, t_in, t_out, t_say, was_reset, held;
+static u8 asked[8], out_frame[4096], a_frame[FRAME] BUFFER;
+
+static u32 told(u8 *to, const u8 *from, u32 size, u32 n) { if (n > size) n = size; for (u32 i = 0; i < n; i++) to[i] = from[i]; return n; }
+static u32 answer(u8 *to, u32 n) {                  // what the device says to a request
+    u32 value = asked[2] | asked[3] << 8, most = asked[6] | asked[7] << 8;
+    if (n > most) n = most;
+    if (value == 0x100) { n = told(to, device, 18, n); if (n > 17 && only_own) to[17] = 1; return n; }
+    if (value == 0x200) return told(to, own, 39, n);
+    if (value == 0x201) return told(to, ecm, 80, n);
+    return value == 0x303 ? told(to, name, 26, n) : 0;
+}
+static u32 left(u32 c, u32 taken, u32 bytes, u32 flips) {       // the size register afterwards: next pid, packets and bytes that did not go
+    u32 s = SIZE(c), pid = s >> 29 & 3;
+    if (flips & 1) pid ^= 2;
+    return SIZE(c) = pid << 29 | ((s >> 19 & 0x3FF) - taken) << 19 | ((s & 0x7FFFF) - bytes);
+}
+static u32 played(u32 c) {                          // one look at a running channel: what HAPPENED says, 0 = still running
+    u32 h = CHANNEL(c), ep = h >> 11 & 15, in = h >> 15 & 1, most = h & 0x7FF, n = SIZE(c) & 0x7FFFF, pid = SIZE(c) >> 29 & 3;
+    u8 *data = (u8 *)(u64)(MEMORY(c) & 0x3FFFFFFF);
+    if (h & 1 << 30) return 2;
+    if ((h >> 22 & 127) != at) return 0x82;         // nobody answers there
+    if (!ep) {
+        if (pid == SETUP) {
+            if (++tries % 5 == 0) return 0x82;      // a packet was damaged
+            for (u32 i = 0; i < 8; i++) asked[i] = data[i];
+            u32 what = asked[1], value = asked[2] | asked[3] << 8;
+            if (what == 9) chosen = value;
+            if (what == 11) alt = asked[4] == 1 ? value : 0, t_in = t_out = 0;
+            if (what == 0x43) { if (asked[4] == TALKS) filter = value; }
+            return 3;
+        }
+        if (asked[1] == 0x43 && asked[4] != TALKS) return 0xA;                  // STALL
+        if (in && n) left(c, 1, answer(data, n), 1);
+        if (asked[1] == 5 && in) at = asked[2];     // the new address counts after the receipt
+        return 3;
+    }
+    if (ep == 3 && in) {
+        static const u8 speeds[16] = { 0xA1, 0x2A, 0, 0, TALKS, 0, 8, 0, 0, 0xE1, 0xF5, 5, 0, 0xE1, 0xF5, 5 };
+        u8 word[8] = { 0xA1, 0, 0, 0, TALKS };
+        if (chosen != 2 || (h >> 18 & 3) != BY_INTERRUPT) return 0xA;
+        polls++;
+        if (polls % 4) return 0x12;                 // NAK
+        if (pid != t_say) return 0x402;
+        t_say ^= 2; word[2] = polls >= 40 && plugged;
+        left(c, 1, polls == 8 ? told(data, speeds, 16, n) : told(data, word, 8, n), 1);
+        return 3;
+    }
+    if (chosen != 2 || alt != 1 || filter != 0x0C || most != 512) return 0x12;  // the data interface is not on
+    if (ep == 2 && !in) {                           // it takes one packet, then has no room for a while: NYET, NAK, NAK, then the rest
+        u32 packets = n ? (n + 511) / 512 : 1, take = packets, turn = outs++ % 4;
+        if (turn == 0 && packets > 1) take = 1;
+        else if (turn == 1 || turn == 2) return 0x12;
+        for (u32 i = 0; i < take; i++) {
+            u32 size = n - i * 512 > 512 ? 512 : n - i * 512;
+            if (pid != t_out) { say("wrong pid out\n"); return 0x82; }          // a real device would throw the packet away in silence
+            for (u32 k = 0; k < size; k++) out_frame[held + k] = data[i * 512 + k];
+            held += size; pid ^= 2; t_out ^= 2;
+            if (size < 512) {
+                u32 good = 1;
+                for (u32 k = 0; k < held; k++) good &= out_frame[k] == (u8)(k * 7 + held);
+                say("sent "); number(held); say(good ? " whole\n" : " BROKEN\n"); held = 0;
+            }
+        }
+        left(c, take, 0, take);                     // the bytes are those that the controller has fetched, not those that went: useless
+        return take < packets ? 0x62 : 3;
+    }
+    if (ep == 1 && in) {                            // nothing yet; a transfer that breaks off after one packet; a frame of 1024; one of 1514
+        static const u32 frames[] = { 1024, 1514 };
+        u32 turn = ins++;
+        if (turn < 3) return 0;
+        if (pid != t_in) { say("wrong pid in\n"); t_in ^= 2; return 0x402; }
+        if (turn == 3) { t_in ^= 2; left(c, 1, 512, 1); return 0x82; }
+        if (turn > 5) return 0;
+        u32 size = frames[turn - 4], packets = size / 512 + 1;
+        for (u32 i = 0; i < size; i++) data[i] = i * 7 + size;
+        if (packets & 1) t_in ^= 2;
+        left(c, packets, size, packets); return 3;
+    }
+    return 0x82;
+}
+static volatile u32 *reg(u64 a) {
+    if (a < USB || a >= USB + sizeof r) return (volatile u32 *)a;
+    u32 k = (a - USB) / 4;
+    if (a == RESET) r[k] = 1u << 31;
+    if (a == PORT) {
+        u32 was = r[k];
+        if (was & 1 << 8) was_reset = 1, at = chosen = alt = filter = 0;
+        r[k] = (was & (1 << 12 | 1 << 8)) | (was >> 12 & 1) | (was_reset && !(was & 1 << 8)) << 2;
+    }
+    for (u32 c = 0; c < 2; c++)
+        if (a == USB + 0x508 + 0x20 * c && r[(0x500 + 0x20 * c) / 4] >> 31) {
+            u32 what = played(c);
+            r[k] = what;
+            if (what) r[(0x500 + 0x20 * c) / 4] &= ~(1u << 31 | 1 << 30);
+        }
+    return &r[k];
+}
+static const char *again(void) {                    // as after a new start
+    address = 0; packet = 8; pid_in = pid_out = DATA0; cable = -1; vendor = configuration = 0;
+    polls = t_say = was_reset = 0;
+    const char *wrong = net_on();
+    hex(vendor, 4); put(':'); hex(product, 4); say(speed ? " slow" : " high speed"); say(", configuration "); number(configuration); say(cable == 1 ? ", up: " : cable ? ", unknown: " : ", down: ");
+    say(wrong ? wrong : "ready"); put('\n');
+    return wrong;
+}
+void main(void) {
+    static const u32 sizes[] = { 60, 1514, 1024 };
+    uart_on();
+    if (!again()) {
+        say("mac "); for (int i = 0; i < 6; i++) hex(mac[i], 2); put('\n');
+        for (int f = 0; f < 3; f++) { for (u32 i = 0; i < sizes[f]; i++) a_frame[i] = i * 7 + sizes[f]; net_send(a_frame, sizes[f]); }
+        u32 begin = micros();
+        for (int got = 0; got < 2 && micros() - begin < 1000000; ) {
+            u32 n = net_receive(), good = 1;
+            if (!n) continue;
+            for (u32 i = 0; i < n; i++) good &= frame_in[i] == (u8)(i * 7 + n);
+            say("got "); number(n); say(good ? " whole\n" : " BROKEN\n"); got++;
+        }
+    }
+    plugged = 0; again();
+    only_own = 1; again();
+    say("end\n");
+}
+"""
+def like_realtek():                                         # (as expected, what it said), once as Realtek numbers its interfaces, once with another number
+    base = os.path.join(work, "20-realtek"); said = []; clang = [tool("clang"), "--target=aarch64-none-elf", "-mcpu=cortex-a53", "-O2", "-ffreestanding", "-mgeneral-regs-only", "-mstrict-align", "-Wall", "-Wno-main-return-type", "-Wno-unused-function", "-I", here]
+    open(base + ".c", "w").write(REALTEK)
+    for talks in (0, 2):
+        for source, o in ((base + ".c", ".o"), (os.path.join(here, "start.S"), ".start.o")): subprocess.run([*clang, f"-DTALKS={talks}", "-c", source, "-o", base + o], check=True)
+        subprocess.run([tool("ld.lld"), "-T", os.path.join(here, "link.ld"), base + ".o", base + ".start.o", "-o", base + ".elf"], check=True)
+        subprocess.run([tool("llvm-objcopy"), "-O", "binary", base + ".elf", base + ".img"], check=True)
+        with Pi("20-realtek", base) as b: said.append(b.hears("end\n", 60))
+    want = ("0bda:8153 high speed, configuration 2, up: ready\nmac 00e04c680001\nsent 60 whole\nsent 1514 whole\nsent 1024 whole\ngot 1024 whole\ngot 1514 whole\n"
+            "0bda:8153 high speed, configuration 2, down: no link: is the LAN cable in at both ends?\n0bda:8153 high speed, configuration 0, unknown: no CDC Ethernet (ECM) configuration\nend\n")
+    return said == [want, want], said[0] if said[0] != want else said[1]
+
 def network(pi):
     pi.__exit__(); kernel = open(build("03-uart") + ".img", "rb").read(); tmp = os.path.join(work, "20-network.file")
     open(tmp, "wb").write(kernel + bytes((i * 7 + i // 251) & 255 for i in range(40000))); good = summed(tmp); wrong = bytearray(good); wrong[20000] ^= 1
-    files = {"/good": ("200 OK", good, None), "/flip": ("200 OK", bytes(wrong), None), "/huge": ("200 OK", b"x" * 100, 99999999), "/cut": ("200 OK", good[:5000], len(good))}
-    texts = {}; done = []; size = f"got {len(good)} byte"; crc = f"crc {zlib.crc32(good[:-4]):08x} ok"
+    long = "/good-" + "0" * 40           # with it the request is a frame of 128 byte = 2 full packets: the adapter waits for one of 0 byte
+    files = {long: ("200 OK", good, None), "/good": ("200 OK", good, None), "/flip": ("200 OK", bytes(wrong), None), "/huge": ("200 OK", b"x" * 100, 99999999), "/cut": ("200 OK", good[:5000], len(good))}
+    texts = {}; done = []; asked_at = []; board_is = []; size = f"got {len(good)} byte"; crc = f"crc {zlib.crc32(good[:-4]):08x} ok"
     with web(files) as (port, asked), tempfile.TemporaryDirectory(dir="/tmp") as wire:
-        def boot(path, last, bad=False):
+        def boot(path, last, bad=False, port=port):
             NET.update(url=f"http://10.0.2.2:{port}{path}", wire=wire if bad else "")
             try:
                 with Pi("20-network", pi.base) as b:
-                    ends = bad_wire(wire, done) if bad else []
-                    s = b.hears(last, 60); word = b.word(0x80000); [e.close() for e in ends]; return s, word
+                    ends = bad_wire(wire, done, asked_at) if bad else []
+                    s = b.hears(last, 60); word = b.word(0x80000); board_is.append([b.word(0x3F980000 + r) for r in (0x008, 0x400, 0x024, 0x028, 0x100)]); [e.close() for e in ends]; return s, word
             finally: NET.update(url="", wire="")
-        clean, at = boot("/good", "Hello\n"); rough, at2 = boot("/good", "Hello\n", bad=True)
+        clean, at = boot(long, "Hello\n"); rough, at2 = boot("/good", "Hello\n", bad=True)
         for path in ("/flip", "/huge", "/cut", "/none"): texts[path] = boot(path, "started\n")[0]
+        with socket.create_server(("127.0.0.1", 0)) as s: closed = s.getsockname()[1]
+        texts["a closed port"] = boot("/good", "started\n", port=closed)[0]
+        NET["hub"] = True
+        try: texts["a hub"] = boot("/good", "started\n")[0]
+        finally: NET["hub"] = False
+    played, text = like_realtek()
     first = int.from_bytes(kernel[:4], "little"); again = lambda s: int(re.search(r"asked again (\d+)", s)[1]) if "asked again" in s else -1
     # QEMU 8.2 begins its MAC address with 40, later ones with the 52 that we ask for
-    head = f"mac 5?:54:00:12:34:56\nip 10.0.2.15 router 10.0.2.2\nGET http://10.0.2.2:{port}/good\n"
-    ok = (all(re.sub(r"^mac (52|40):", "mac 5?:", s).startswith(head) and size in s and crc in s and s.endswith("Hello\n") for s in (clean, rough)) and at == at2 == first and again(clean) == 0 and again(rough) > 0 and len(done) == 5
-          and "wrong sum, nothing" in texts["/flip"] and "too long" not in texts["/flip"] and "not as long" in texts["/huge"] and "not as long" in texts["/cut"] and "HTTP 404: no file" in texts["/none"] and "GET /good HTTP/1.0" in asked)
-    short = lambda s: " / ".join(s.strip().split("\n")[3:])
-    return ok, f"mac, ip 10.0.2.15; clean: {short(clean)}; bad wire ({', '.join(done)}): {short(rough)}; " + "; ".join(f"{p}: {short(s)}" for p, s in texts.items())
+    head = f"usb 0525:a4a2 full speed, ECM is configuration 1, link up\nmac 5?:54:00:12:34:56\nip 10.0.2.15 router 10.0.2.2\nGET http://10.0.2.2:{port}/good"
+    # for a high speed device: DMA that waits for its writes, the clock of the PHY, and the FIFOs. QEMU itself works without them
+    settings = board_is[0] == [0x30, 0, 1024, 1024 << 16 | 1024, 1024 << 16 | 2048]
+    ok = (played and settings and "this is a hub" in texts["a hub"] and all(re.sub(r"mac (52|40):", "mac 5?:", s).startswith(head) and size in s and crc in s and s.endswith("Hello\n") for s in (clean, rough)) and at == at2 == first and again(clean) == 0 and again(rough) > 0 and len(done) == 6 and asked_at[2] - asked_at[1] > 1.9 and asked_at[3] - asked_at[2] > 3.9 and "refused" in texts["a closed port"]
+          and "wrong sum, nothing" in texts["/flip"] and "too long" not in texts["/flip"] and "not as long" in texts["/huge"] and "not as long" in texts["/cut"] and "HTTP 404: no file" in texts["/none"] and "GET /good HTTP/1.0" in asked and f"GET {long} HTTP/1.0" in asked)
+    short = lambda s: " / ".join(s.strip().split("\n")[4:])
+    return ok, f"mac, ip 10.0.2.15; clean: {short(clean)}; bad wire ({', '.join(done)}): {short(rough)}; " + "; ".join(f"{p}: {short(s)}" for p, s in texts.items() if p != "a hub") + f"; a hub: {'named' if 'this is a hub' in texts['a hub'] else texts['a hub']!r}; {'' if settings else 'WRONG settings of the controller ' + str(board_is[0]) + '; '}a played RTL8153 at high speed: {'second configuration, waits for the link, NYET, damaged packets, frames of 1024' if played else repr(text)}"
 def usb_keyboard(pi):                                       # through a hub; unplugged and plugged in again, the hub too
     def until(what, limit=10):                              # all that came until these words
         end = time.time() + limit; s = ""

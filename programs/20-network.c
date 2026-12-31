@@ -49,9 +49,10 @@ static int dhcp_hears(const struct packet *p) {     // 0: not for us. Else the t
 static int dhcp(void) {
     struct packet p; u32 type = 1;
     transaction = micros() ^ get32(mac + 2);
-    for (int tries = 0; tries < 8; tries++) {       // whatever gets lost, we ask again
-        dhcp_say(type);
-        for (u32 begin = micros(); micros() - begin < 1000000; ) {
+    for (int tries = 0; tries < 8; tries++) {       // whatever gets lost, we ask again, each time after a longer pause, up to 8 s, and
+        dhcp_say(type);                             // a random part of a second: many boards may start at once (RFC 2131, 4.1, which begins with 4 s)
+        u32 pause = (1000000 << (tries < 3 ? tries : 3)) + (micros() * 2654435761u >> 12);
+        for (u32 begin = micros(); micros() - begin < pause; ) {
             if (!receive(&p)) continue;
             u32 heard = dhcp_hears(&p);
             if (heard == 2 && type == 1 && offered) { type = 3; dhcp_say(type); begin = micros(); }
@@ -119,6 +120,9 @@ static const char *get(const char *path) {
 
 static const char *fetch(void) {                    // 0: the new kernel lies at 0x80000 and is whole
     const char *wrong = net_on();
+    if (vendor) { say("usb "); hex(vendor, 4); put(':'); hex(product, 4); say(speed == 0 ? " high speed" : speed == 1 ? " full speed" : " low speed"); }
+    if (configuration) { say(", ECM is configuration "); number(configuration); say(cable == 1 ? ", link up" : cable == 0 ? ", link down" : ", link unknown"); }
+    if (vendor) say("\n");
     if (wrong) return wrong;
     say("mac "); for (int i = 0; i < 6; i++) { hex(mac[i], 2); if (i < 5) put(':'); }
     if (!dhcp()) return ", no address by DHCP";

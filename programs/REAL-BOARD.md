@@ -89,6 +89,50 @@
 - โค้ดสำหรับ keyboard ความเร็วต่ำ (1.5 Mbit/s) มีแล้ว แต่เครื่องจำลองทดสอบไม่ได้
 - ไม่มีบรรทัด `device` หรือได้ `0000:0000`: ไฟของ controller, port reset หรือ keyboard ตอบช้า ลอง keyboard ตัวอื่น
 
+### USB LAN adapter (`20-network.c`)
+
+ยังไม่เคยลองบนบอร์ดจริง ผ่านเฉพาะในเครื่องจำลอง
+
+| adapter | ใช้ได้ไหม |
+|---|---|
+| Realtek RTL8152B, RTL8153 (`0bda:8152`, `0bda:8153`) | ควรได้ datasheet บอกว่ามี configuration แบบ CDC-ECM (หัวข้อ 6.1.1) โปรแกรมเลือกเอง ไม่ต้องมี driver |
+| ASIX รุ่นใหม่ AX88179A, AX88772D | น่าจะได้ ASIX บอกว่ามี CDC-ECM |
+| ASIX รุ่นเก่า AX88179 (bcdDevice 1.00), AX88772, A, B | ไม่ได้ ต้องมี driver ของตัวเอง |
+
+- เสียบ adapter **ที่ช่องของบอร์ดโดยตรง** (3 A+) เสียบสาย LAN ก่อนเปิดเครื่อง
+- ต้องมี DHCP server และ HTTP server โปรแกรมขอไฟล์ที่ DHCP บอกในช่อง boot file เป็น `http://1.2.3.4:8000/kernel.img` (เลข IP เท่านั้น) ถ้าไม่บอก จะขอ `/kernel.img` ที่ router port 8000
+- ไฟล์ต้องมี CRC-32 ต่อท้าย 4 byte เหมือนโปรแกรม 13: ใช้ `KERNELA.IMG` จาก `just card 13` ได้
+- ข้อความทั้งหมดออกที่ serial ไม่ขึ้นจอ
+
+บรรทัดที่ควรเห็นตามลำดับ (ตัวเลขเปลี่ยนตามเครื่อง):
+
+```
+usb 0bda:8153 high speed, ECM is configuration 2, link up
+mac …
+ip … router …
+GET http://…
+got … byte, asked again 0 times
+crc … ok
+Hello
+```
+
+| เห็นอะไร | น่าจะเป็นอะไร |
+|---|---|
+| ไม่มีอะไรเลย | mailbox หรือ controller ของ USB ไม่ตอบ (หรือสาย serial: ลอง `03` ก่อน) |
+| `no power for USB` | firmware ไม่เปิดไฟให้ controller |
+| `nothing at the USB port` | adapter ไม่ติดใน 3 วินาที: ไฟไม่พอ หรือหัวเสียบ |
+| `the USB port did not switch on` | port reset |
+| `the device does not answer`, `no address`, `no device descriptor` | control transfer: ลอง adapter ตัวอื่น ถ้าเหมือนกันให้สงสัย FIFO หรือ clock ของ PHY |
+| `full speed` ไม่ใช่ `high speed` | port reset ตกลงความเร็วสูงไม่ได้ อาจยังทำงานได้แต่ช้า |
+| `this is a hub, …` | adapter อยู่หลัง hub: 3 B, 3 B+ หรือ adapter ที่มี hub ในตัว |
+| `no CDC Ethernet (ECM) configuration` | adapter ต้องมี driver ของตัวเอง จดเลข `usb xxxx:yyyy` มาบอกเรา |
+| `SET_CONFIGURATION refused`, `SET_INTERFACE refused`, `no MAC address` | adapter ไม่ทำตาม descriptor ของตัวเอง จดเลขมาบอกเรา |
+| `link down` และ `no link: …` | สาย LAN หรือ switch รอไปแล้ว 10 วินาที |
+| `link unknown` แล้วไปต่อ | interrupt endpoint ไม่เคยบอก ไม่ใช่ความผิดถ้าได้ IP |
+| `no address by DHCP` | bulk transfer (data toggle, packet 512 byte, NYET), packet filter หรือไม่มี DHCP server: ดูที่ server ว่า DISCOVER มาถึงไหม ถ้ามาถึง ขาส่งใช้ได้และปัญหาอยู่ขารับ |
+| `asked again` มากกว่า 0 บนสายที่ดี | มี frame หายใน USB บอกเราด้วยว่ากี่ครั้ง |
+| `wrong sum` | ไฟล์ไม่มี CRC-32 ต่อท้าย หรือข้อมูลเสียระหว่างทาง |
+
 ## บอร์ด 3 B และ 3 B+
 
 - 3 B: ACT LED ไม่ได้อยู่ที่ GPIO 29 โปรแกรม `02` จึงไม่เห็นผล เริ่มที่ `04`

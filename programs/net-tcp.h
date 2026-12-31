@@ -33,7 +33,11 @@ static const char *exchange(const char *request, u32 length, u8 *into, u32 room,
         if (!receive(&p) || p.protocol != TCP || p.from != server_ip) continue;
         const u8 *t = p.data; u32 header = (t[12] >> 4) * 4, flags = t[13], number = get32(t + 4), theirs = get32(t + 8);
         if (get16(t) != server_port || get16(t + 2) != port || header < 20 || header > p.n) continue;
-        if (flags & RST) return "the server refused the connection";
+        if (flags & RST) {                          // only with the right number is it from the server (RFC 9293, 3.10.7)
+            if (open ? number == wanted : flags & ACK && theirs == sent + 1) return "the server refused the connection";
+            if (open && number - wanted < WINDOW) segment(sent + length, ACK, 0, 0);       // nearly right: a true server answers this with the right one
+            continue;
+        }
         if (!open) {                                // the answer to our SYN
             if ((flags & (SYN | ACK)) != (SYN | ACK) || theirs != sent + 1) continue;
             sent++; wanted = number + 1; open = 1; quiet = 0; last = micros();
