@@ -204,7 +204,7 @@ def real_card(name):
         if not os.path.exists(os.path.join(work, f)): urllib.request.urlretrieve(FROM + f, os.path.join(work, f + ".new")); os.rename(os.path.join(work, f + ".new"), os.path.join(work, f))
         shutil.copy(os.path.join(work, f), to)
     shutil.copy(os.path.join(here, "config.txt"), to); shutil.copy(build(name) + ".img", os.path.join(to, "kernel8.img"))
-    return f"{to}\nCopy these {len(os.listdir(to))} files onto an SD card with one FAT32 partition. Serial line: GPIO 14 and 15, 115200 baud, 3.3 V. Nobody has tried {name} on a real board yet: please tell us what you see."
+    return f"{to}\nCopy these {len(os.listdir(to))} files onto an SD card with one FAT32 partition. Serial line: GPIO 14 and 15, 115200 baud, 3.3 V. {name} has been seen in the emulator only so far: please tell us what your board shows."
 
 if __name__ == "__main__":
     what, *rest = sys.argv[1:] or ["help"]
