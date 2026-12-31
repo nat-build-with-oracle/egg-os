@@ -1,5 +1,6 @@
 // A model of the USB of a Raspberry Pi 3: the host controller (DWC2), hubs with a transaction translator (TT), and keyboards.
 // The REAL programs/usb.h and programs/19-keyboard.c are compiled into it, unchanged. Time is virtual: nothing here waits.
+// With -DLAN it is programs/net-usb.h and a USB LAN adapter instead: ../lan/adapter.h. The controller is the same one
 //
 // QEMU has no low speed devices behind a high speed hub and no split transactions. This model has them, and it is strict:
 //   - what is wrong on the wire gets the answer that a real hub or device would give: none, NYET, STALL, or data that is lost
@@ -10,9 +11,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef LAN
+#include "../lan/program.h"
+#else
 #define main program
 #include "19-keyboard.c"                           // its pi.h and screen.h are the ones in this folder; see check.py
 #undef main
+static u8 *const near = (u8 *)dma;                 // a bus address has only the low 30 bits: this tells the others
+static bool ours(u8 *p, u32) { return p >= near && p < near + sizeof dma; }
+#endif
+enum { BULK = 2 };
 
 // ---- time, in nanoseconds
 
@@ -59,6 +67,10 @@ static void rule(bool kept, const char *what) {     // the host may not do this,
     if (!strstr(broken, what) && strlen(broken) + strlen(what) < 1900) { if (*broken) strcat(broken, "; "); strcat(broken, what); }
 }
 
+enum {                                              // the registers of the DWC2 (dwc2, hw.h), under names that no program uses
+    R_AHB = USB + 0x008, R_CONFIG = USB + 0x00C, R_RESET = USB + 0x010, R_RXSIZE = USB + 0x024, R_TXSIZE = USB + 0x028, R_PERIODIC = USB + 0x100,
+    R_HOST = USB + 0x400, R_FRAME = USB + 0x408, R_PORT = USB + 0x440, R_CLOCKS = USB + 0xE00, R_CHANNELS = USB + 0x500 };
+
 static struct Inject {                              // what goes wrong on purpose: how many times it still has to happen
     int lose_ss_control, lose_ss_interrupt;         // the start split does not reach the hub
     int lose_cs_control, lose_cs_data;              // the hub answers a complete split, and the host does not hear it: control data, or a report
@@ -74,7 +86,7 @@ static struct Count { int starts, completes, nyet, mdata, err, aborted, cleared;
 
 enum Kind { NONE, ACK, NAKS, STALLS, NYET, DATA, ERRS };        // what comes back. NONE: silence, ERRS: the ERR handshake of a hub
 enum { MDATA = 1 };                                 // the PID numbers of HCTSIZ: DATA0 = 0, MDATA = 1, DATA1 = 2, SETUP = 3
-struct Answer { Kind kind; int pid, n; u8 data[64]; };
+struct Answer { Kind kind; int pid, n; u8 data[512]; };
 static Answer answer(Kind k) { Answer a; memset(&a, 0, sizeof a); a.kind = k; return a; }
 
 struct Report { ns when; u8 b[8]; };
@@ -97,6 +109,9 @@ struct Dev {
     // a hub
     HubPort ports[8]; int port_count;
     Pipe pipe[2]; Periodic periodic[8]; ns bus_free;
+    // a device of another kind brings its own: requests, and endpoints other than 0
+    void (*reset)(Dev *); bool (*request)(Dev *);
+    Answer (*ep_in)(Dev *, int); void (*ep_ack)(Dev *, int); Answer (*ep_out)(Dev *, int, int, const u8 *, int);
     // a keyboard
     Report reports[200]; int report_count, report_at; ns first_poll;
 };
@@ -130,6 +145,7 @@ static void bus_reset(Dev *d) {                     // USB 9.1.1.3: address 0, n
     d->ready = now + 10 * MS;                       // USB 7.1.7.5, TRSTRCY: the host gives it 10 ms after a reset
     for (int i = 0; i < 8; i++) { Dev *there = d->ports[i].dev; memset(&d->ports[i], 0, sizeof d->ports[i]); d->ports[i].dev = there; }
     memset(d->pipe, 0, sizeof d->pipe); memset(d->periodic, 0, sizeof d->periodic); d->bus_free = 0;
+    if (d->reset) d->reset(d);
 }
 
 static void port_good(void *hub, int p) { HubPort *q = &((Dev *)hub)->ports[p]; q->power = true; if (q->dev) q->c_connect = true; }
@@ -180,6 +196,7 @@ static void asked(Dev *d) {                         // a SETUP packet has come: 
     u8 *a = d->ask; int value = a[2] | a[3] << 8;
     d->pid = DATA1; d->stage = 2;                   // USB 8.5.3: data and status begin with DATA1
     d->nak_until = d->nak_for ? now + d->nak_for : 0;
+    if (d->request && d->request(d)) return;
     if (a[0] == 0x80 && a[1] == 6) {
         if (a[3] == 1) to_host(d, d->device, 18);
         else if (a[3] == 2) to_host(d, d->config, d->config_size);
@@ -205,6 +222,7 @@ static Answer dev_in(Dev *d, int ep) {              // an IN token. Nothing chan
         }
         return a;
     }
+    if (d->ep_in) return d->ep_in(d, ep);
     if (!d->configured || ep != (d->config_size == 59 ? 2 : 1)) return answer(NONE);
     if (d->halted) return answer(STALLS);
     a.pid = d->toggle;
@@ -221,6 +239,7 @@ static Answer dev_in(Dev *d, int ep) {              // an IN token. Nothing chan
     return a;
 }
 static void dev_ack(Dev *d, int ep) {               // the device hears that its data has arrived
+    if (ep && d->ep_ack) { d->ep_ack(d, ep); return; }
     if (ep) {
         d->toggle = DATA1 - d->toggle;
         if (!d->hub) d->report_at++;
@@ -233,7 +252,7 @@ static void dev_ack(Dev *d, int ep) {               // the device hears that its
     }
 }
 static Answer dev_out(Dev *d, int ep, int pid, const u8 *data, int n) {
-    if (ep) return answer(NONE);
+    if (ep) return d->ep_out ? d->ep_out(d, ep, pid, data, n) : answer(NONE);
     if (pid == SETUP) {                             // USB 8.5.3: 8 byte, and a device may not refuse it
         if (n != 8) return answer(NONE);
         memcpy(d->ask, data, 8); asked(d); return answer(ACK);
@@ -391,30 +410,40 @@ static Answer complete_periodic(Dev *hub, int port, int addr, int ep, bool low, 
 
 // ---- the host controller
 
-static struct Channel { u32 character, split, happened, size, memory; bool busy; int id; } ch;
+struct Channel { u32 character, split, happened, size, memory; bool busy; int id; u32 total, sent; };      // total, sent: of an OUT
+static Channel channels[8], *which = channels;      // the one that a register or an event is about
+#define ch (*which)
 static u32 core_reset_until, ahb, config, host, rxsize, txsize, periodic_size, port_bits;
 static bool powered; static ns reset_from, host_from, flush_until;
 enum { TOO_LONG = 256, MISSED_FRAME = 512, WRONG_TOGGLE = 1024, TRANS_ERROR = 128 };       // more bits of HCINT (dwc2, hw.h)
 
-static void channel_ends(void *, int id) { if (ch.busy && ch.id == (id >> 16)) { ch.busy = false; ch.happened |= (id & 0xFFFF) | HALTED; ch.character &= ~(3u << 30); } }
-static void end(u32 bits, ns after) { at(now + after, channel_ends, 0, ch.id << 16 | bits); }
-static u8 *ram() { return (u8 *)dma + ((ch.memory & 0x3FFFFFFF) - (u32)((u64)dma & 0x3FFFFFFF)); }
+static void channel_ends(void *who, int id) { which = (Channel *)who; if (ch.busy && ch.id == (id >> 16)) { ch.busy = false; ch.happened |= (id & 0xFFFF) | HALTED; ch.character &= ~(3u << 30); } }
+static void end(u32 bits, ns after) { at(now + after, channel_ends, which, ch.id << 16 | bits); }
+static u8 *ram() { return near + ((int)((ch.memory - (u32)(u64)near) << 2) >> 2); }
 
+static void begin(void *, int id);
+static void again(ns after) { at(now + after, begin, which, ch.id); }
 static void host_gets(const Answer &a, int size) {           // data on its way into RAM
     int asked = ch.size & 0x7FFFF, pid = ch.size >> 29 & 3;
     if (a.n > size) { end(TOO_LONG, 5 * US); return; }                      // USB 8.7.4: babble
+    if (a.pid != MDATA && a.pid != pid && (ch.character >> 18 & 3) == BULK) { ch.happened |= WRONG_TOGGLE; again(5 * US); return; }
+        // it says ACK, drops the packet and goes on: dwc2, hcd_intr.c only counts it. That it does not halt is ASSUMED
     if (a.pid != MDATA && a.pid != pid) { end(WRONG_TOGGLE, 5 * US); return; }        // USB 8.6: it is a packet that we already have
     if (a.n > asked) { end(TOO_LONG, 5 * US); return; }
     memcpy(ram(), a.data, a.n);
     // The next PID stands in the register, as the driver of Linux reads it. After MDATA: MDATA, as its isochronous split code expects;
     // that the same holds for interrupt endpoints is ASSUMED
-    ch.size = (u32)(a.pid == MDATA ? MDATA : DATA1 - pid) << 29 | (asked - a.n);
+    u32 packets = (ch.size >> 19 & 0x3FF) - 1;
+    ch.size = (u32)(a.pid == MDATA ? MDATA : DATA1 - pid) << 29 | packets << 19 | (asked - a.n);
+    ch.memory += a.n;
     if (a.pid == MDATA) count.mdata++;
+    if (packets && a.n == size) { ch.happened |= ACKED; again(US); return; }           // more to come. USB 5.8.3: a short packet ends it
     end(DONE | ACKED, 5 * US);
 }
-static void begin(void *, int id);
-static void again(ns after) { at(now + after, begin, 0, ch.id); }
-static void begin(void *, int id) {                 // the packets go over the wire now
+enum { FINE, LOST, UNHEARD };                       // a packet with data arrives; or it does not; or its ACK does not
+static int wire(Dev *, int ep, bool in, int n);
+static void begin(void *who, int id) {              // the packets go over the wire now
+    which = (Channel *)who;
     if (!ch.busy || ch.id != id) return;
     if (!root || !board_port_on) return;            // nothing halts a channel when the port is gone
     u32 c = ch.character;
@@ -459,19 +488,32 @@ static void begin(void *, int id) {                 // the packets go over the w
         }
     }
     Dev *d = on_the_wire(addr, low);
-    ns took = high() ? 3 * US : slow_time(low, in, n);
+    if (!in) { n = ch.total - ch.sent; if (n > size) n = size; }
+    ns took = high() ? 3 * US + n * 17 : slow_time(low, in, n < 64 ? n : 64);           // 480 Mbit/s: 17 ns for a byte
     if (!d) { end(TRANS_ERROR, took); return; }
     if (d->speed == HIGH && !ep) rule(size == 64 || !d->addr, "endpoint 0 at high speed has packets of 64 (USB 5.5.3)");
-    Answer a = in ? dev_in(d, ep) : dev_out(d, ep, pid, ram(), n);
+    if (!in) ch.size = (ch.size & ~0x7FFFFu) | (ch.total - ch.sent - n);     // dwc2, hcd_intr.c: the size says what was fetched from RAM, the packet count what was sent
+    int fault = in ? FINE : wire(d, ep, in, n);
+    if (fault == LOST) { end(TRANS_ERROR, took); return; }
+    Answer a = in ? dev_in(d, ep) : dev_out(d, ep, pid, ram() + ch.sent, n);
+    if (in && a.kind == DATA) fault = wire(d, ep, in, a.n);
+    if (fault == LOST || (fault == UNHEARD && !in)) { end(TRANS_ERROR, took); return; }
     if (inject.lose_control && type == CONTROL) { inject.lose_control--; end(TRANS_ERROR, took); return; }
     int *bad = type == INTERRUPT ? &d->bad_report : &d->bad_control;
     if (*bad && a.kind == DATA) { --*bad; end(TRANS_ERROR, took); return; }
     if (a.kind == DATA) {
-        if (a.n <= size) dev_ack(d, ep);            // also when it was sent before: USB 8.6.4
+        if (a.n <= size && fault != UNHEARD) dev_ack(d, ep);            // also when it was sent before: USB 8.6.4
         host_gets(a, size); return;
     }
-    if (a.kind == NAKS && type == CONTROL && (in || high())) { ch.happened |= NAKED; again(took + 20 * US); return; }   // DMA: the controller itself asks again (dwc2, hcd_intr.c)
-    end(a.kind == NAKS ? NAKED : a.kind == STALLS ? STALLED : a.kind == ACK ? DONE | ACKED : TRANS_ERROR, took);
+    if (a.kind == NAKS && type != INTERRUPT && (in || high())) { ch.happened |= NAKED; again(took + 20 * US); return; }   // DMA: the controller itself asks again (dwc2, hcd_intr.c). OUT: only at high speed, there with PING (since core 2.71a)
+    if (a.kind == ACK || a.kind == NYET) {          // USB 8.5.1: NYET takes the packet, but there is no room for the next one
+        u32 packets = (ch.size >> 19 & 0x3FF) - 1;
+        ch.size = (pid == SETUP ? DATA1 : DATA1 - pid) << 29 | packets << 19 | (ch.size & 0x7FFFF);
+        ch.sent += n; ch.happened |= a.kind == NYET ? NOTYET : ACKED;
+        packets ? again(took) : end(DONE | ACKED, took);
+        return;
+    }
+    end(a.kind == NAKS ? NAKED : a.kind == STALLS ? STALLED : TRANS_ERROR, took);
 }
 
 static void channel_write(u32 v) {
@@ -484,9 +526,10 @@ static void channel_write(u32 v) {
     if (!(v >> 31)) return;
     rule(!ch.busy, "a channel is started while it still runs (dwc2)");
     rule(!ch.happened, "old bits in HCINT when a channel starts (dwc2, hcd.c)");
-    rule((ch.size >> 19 & 0x3FF) == 1, "not one packet");
+    ch.total = ch.size & 0x7FFFF; ch.sent = 0;
+    u32 most = v & 0x7FF; rule(most && (ch.size >> 19 & 0x3FF) == (ch.total ? (ch.total + most - 1) / most : 1), "the number of packets does not fit the size (dwc2, hcd.c)");
     rule(!(ch.memory & 3), "HCDMA is not a whole word");
-    rule(ch.memory >> 30 == 3 && ram() >= (u8 *)dma && ram() < (u8 *)dma + sizeof dma, "HCDMA is not a bus address of the buffer (BCM2837 peripherals, 1.2.4)");
+    rule(ch.memory == 0xC0000000 || (ch.memory >> 30 == 3 && ours(ram(), ch.total)), "HCDMA is not a bus address of the buffer (BCM2837 peripherals, 1.2.4)");
     rule((v >> 20 & 3) != 0, "EC/MC is 0 (dwc2)");
     rule(ahb >> 5 & 1, "DMA is off");
     rule(!(ch.size & 0x7FFFF) || !(v >> 15 & 1) || (ch.size & 0x7FFFF) % (v & 0x7FF) == 0, "an IN has no room for whole packets (dwc2, hcd.c)");
@@ -497,20 +540,21 @@ static void channel_write(u32 v) {
     if (!root || !board_port_on) return;            // it never ends
     ns t = now + US;
     int f = frame_of(t);
-    if (v >> 19 & 1) {                              // periodic: in a frame that is odd or even, as asked; now, if this one is (dwc2, hcd.c)
+    if (v >> 18 & 1) {                              // kinds 1 and 3 are periodic: in a frame that is odd or even, as asked; now, if this one is (dwc2, hcd.c)
         if ((u32)(f & 1) != (v >> 29 & 1)) t = frame_begin(++f) + US;
     }
     if (t + 10 * US > frame_begin(f + 1)) {         // no room before the end of this (micro)frame
-        if (v >> 19 & 1) { end(MISSED_FRAME, 10 * US); return; }
+        if (v >> 18 & 1) { end(MISSED_FRAME, 10 * US); return; }
         t = frame_begin(f + 1) + US;
     }
-    at(t, begin, 0, ch.id);
+    at(t, begin, which, ch.id);
 }
 
 static void port_write_model(u32 v) {
     bool was = port_bits >> 8 & 1, is = v >> 8 & 1;
     if ((v >> 12 & 1) && !(port_bits >> 12 & 1)) {
         rule((config >> 29 & 1) && now - host_from >= 25 * MS, "the port is used before the controller is a host (dwc2: 25 ms)");
+        rule(powered, "the firmware was not asked to switch the power of the controller on");
         if (root) port_bits |= 3;                   // it sees what is plugged in
     }
     port_bits &= ~(v & (1 << 1 | 1 << 3 | 1 << 5)); // cleared by writing 1 (dwc2, hw.h)
@@ -527,37 +571,45 @@ static void port_write_model(u32 v) {
 }
 static u32 reg_read(u32 a) {
     pass(150);
+    if (a >= R_CHANNELS && a < R_CHANNELS + 0x20 * 8) {
+        which = &channels[(a - R_CHANNELS) / 0x20];
+        switch (a & 0x1F) { case 0: return ch.character; case 4: return ch.split; case 8: return ch.happened; case 0x10: return ch.size; case 0x14: return ch.memory; }
+    }
     switch (a) {
     case MAILBOX: return 8;
     case MAILBOX + 0x18: case MAILBOX + 0x38: return 0;
-    case RESET: return powered ? 1u << 31 | (now < flush_until ? core_reset_until : 0) : 0;
-    case AHB: return ahb; case CONFIG: return config; case HOST: return host; case CLOCKS: return 0;
-    case RXSIZE: return rxsize; case TXSIZE: return txsize; case PERIODIC: return periodic_size;
+    case R_RESET: return powered ? 1u << 31 | (now < flush_until ? core_reset_until : 0) : 0;
+    case R_AHB: return ahb; case R_CONFIG: return config; case R_HOST: return host; case R_CLOCKS: return 0;
+    case R_RXSIZE: return rxsize; case R_TXSIZE: return txsize; case R_PERIODIC: return periodic_size;
     // the number of the (micro)frame, 14 bits, begins somewhere; above it the time that is left (dwc2: HFNUM)
-    case FRAME: return board_port_on && root ? 0x3A98u << 16 | ((frame_of(now) + 0x3FC0) & 0x3FFF) : 0x3FFF;
-    case PORT: return port_bits;
-    case CHANNEL: return ch.character; case SPLIT: return ch.split; case HAPPENED: return ch.happened; case SIZE: return ch.size; case MEMORY: return ch.memory;
+    case R_FRAME: return board_port_on && root ? 0x3A98u << 16 | ((frame_of(now) + 0x3FC0) & 0x3FFF) : 0x3FFF;
+    case R_PORT: return port_bits;
     }
     printf("model: nobody knows the register %08x (read)\n", a); exit(2);
 }
 static void reg_write(u32 a, u32 v) {
     pass(150);
+    if (a >= R_CHANNELS && a < R_CHANNELS + 0x20 * 8) {
+        which = &channels[(a - R_CHANNELS) / 0x20];
+        switch (a & 0x1F) {
+        case 0: channel_write(v); return;
+        case 4: ch.split = v; return; case 8: ch.happened &= ~v; return; case 0x10: ch.size = v; return; case 0x14: ch.memory = v; return;
+        }
+    }
     switch (a) {
     case MAILBOX + 0x20: {                          // the address of a message: its low 32 bits, 16 byte aligned, and channel 8 for the firmware
-        u64 near = (u64)dma, p = (near & ~0xFFFFFFFFul) | (v & ~15u);
-        if (p > near + 0x80000000ul) p -= 0x100000000ul;
-        if (p + 0x80000000ul < near) p += 0x100000000ul;
+        u64 close = (u64)near, p = (close & ~0xFFFFFFFFul) | (v & ~15u);
+        if (p > close + 0x80000000ul) p -= 0x100000000ul;
+        if (p + 0x80000000ul < close) p += 0x100000000ul;
         volatile u32 *m = (volatile u32 *)p;
         if ((v & 15) == 8 && m[0] >= 32 && m[2] == 0x28001 && m[5] == 3 && m[6] & 1) { powered = true; m[1] = 0x80000000; m[4] = 0x80000008; m[6] = 1; }
         return;
     }
-    case RESET: core_reset_until = v & 0x31; flush_until = now + 10 * US; if (v & 1) { config = ahb = port_bits = 0; } return;
-    case AHB: ahb = v; return; case HOST: host = v; return; case CLOCKS: return;
-    case CONFIG: if (v >> 29 & 1 && !(config >> 29 & 1)) host_from = now; config = v; return;
-    case RXSIZE: rxsize = v; return; case TXSIZE: txsize = v; return; case PERIODIC: periodic_size = v; return;
-    case PORT: port_write_model(v); return;
-    case CHANNEL: channel_write(v); return;
-    case SPLIT: ch.split = v; return; case HAPPENED: ch.happened &= ~v; return; case SIZE: ch.size = v; return; case MEMORY: ch.memory = v; return;
+    case R_RESET: core_reset_until = v & 0x31; flush_until = now + 10 * US; if (v & 1) { config = ahb = port_bits = 0; board_port_on = false; for (Channel &c : channels) { c.busy = false; c.character = 0; } } return;
+    case R_AHB: ahb = v; return; case R_HOST: host = v; return; case R_CLOCKS: return;
+    case R_CONFIG: if (v >> 29 & 1 && !(config >> 29 & 1)) host_from = now; config = v; return;
+    case R_RXSIZE: rxsize = v; return; case R_TXSIZE: txsize = v; return; case R_PERIODIC: periodic_size = v; return;
+    case R_PORT: port_write_model(v); return;
     }
     printf("model: nobody knows the register %08x (write)\n", a); exit(2);
 }
@@ -589,7 +641,13 @@ static void typed(Dev *d, int ms, const char *text) {           // one key after
     }
 }
 
+#ifdef LAN
+#include "../lan/cases.h"
+#else
 #include "cases.h"
+static int wire(Dev *, int, bool, int) { return FINE; }         // faults at any endpoint: only ../lan has them
+static const char *left_over() { return 0; }        // which of them did not happen
+#endif
 
 static Case *running;
 static bool matches(const char *want, const char *got) {        // x{2,4}: two to four times x
@@ -614,13 +672,19 @@ static void finish() {
     bool same = matches(running->want, said), left = inject.lose_ss_control || inject.lose_ss_interrupt || inject.lose_cs_control || inject.lose_cs_token || inject.lose_cs_data || inject.late_count || inject.late_control_count || inject.lose_control;
     for (int i = 0; i < dev_count; i++) left |= devs[i].bad_control || devs[i].bad_report;
     const char *missing = running->happened ? running->happened() : 0;
+    left |= left_over() != 0;
     bool ok = same && !broken_count && !left && !missing;
     printf("%s %s\n", ok ? "ok   " : "WRONG", running->name);
     if (!same) { show("wanted: ", running->want); show("got:    ", said); }
     if (broken_count) printf("        the host broke a rule: %s\n", broken);
     if (left) printf("        the injected fault did not happen\n");
     if (missing) printf("        %s\n", missing);
+#ifdef LAN
+    if (getenv("COUNTS")) printf("        said %s: frames whole %d, broken %d, without a link %d; packets of 0 byte %d, sent twice %d; given to the program broken %d, twice %d; longest net_send %u us; ready at %llu ms, end at %llu ms\n",
+        said, lan.good, lan.bad, lan.dropped, lan.zero_packets, lan.twice, damaged, ::twice, longest, ready_at / MS, now / MS);
+#else
     if (getenv("COUNTS")) printf("        start splits %d, complete splits %d, NYET %d, MDATA %d, ERR %d, dropped by the hub %d, CLEAR_TT_BUFFER %d\n", count.starts, count.completes, count.nyet, count.mdata, count.err, count.aborted, count.cleared);
+#endif
     exit(!ok);
 }
 int main(int argc, char **argv) {
@@ -630,4 +694,5 @@ int main(int argc, char **argv) {
     running->setup();
     end_of_case = running->ms * MS;
     program();
+    finish();                                       // 19 never ends
 }

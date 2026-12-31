@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests that run on a PC, without a board and without an emulator.
     python3 tests/run.py usb             the real programs/usb.h against a model of the USB controller, a hub and keyboards
+    python3 tests/run.py lan             the real programs/net-usb.h against the same controller and USB LAN adapters
 Each test is a folder here with a check.py. Exit code 0: every case is ok."""
 import importlib.util, pathlib, sys
 

@@ -97,7 +97,7 @@ def cases(model):
 
 def change(text, old, new):
     if text.count(old) != 1:
-        sys.exit(f"usb.h has changed: this stands {text.count(old)} times in it, not once. Correct tests/usb/check.py\n{old}")
+        sys.exit(f"The file has changed: this stands {text.count(old)} times in it, not once. Correct check.py\n{old}")
     return text.replace(old, new)
 
 
@@ -109,6 +109,23 @@ def run(usb, folder):
         wrong += not ok
     print(f"{total - wrong} of {total} ok, in the model on a PC. A model is not a board")
     return 1 if wrong else 0
+
+
+def noticed(text, folder, broken, name_of_file):
+    """Breaks a copy in one place after the other. It counts only when a case that is ok today becomes wrong"""
+    before = [ok for ok, _ in cases(build(folder, text))]
+    missed = tried = 0
+    for name, old, new in broken:
+        if text.count(old) != 1:
+            print(f"-     {name}: this {name_of_file} has other lines there, not tried")
+            continue
+        tried += 1
+        now = [ok for ok, _ in cases(build(folder, change(text, old, new)))]
+        bad = sum(was and not ok for was, ok in zip(before, now))
+        missed += not bad
+        print(f"{'ok   ' if bad else 'WRONG'} {name}: {bad} of {sum(before)} cases say WRONG", flush=True)
+    print(f"{tried - missed} of {tried} broken copies noticed, in the model on a PC")
+    return 1 if missed or tried < 5 else 0
 
 
 def main(argv):
@@ -128,17 +145,5 @@ def main(argv):
         if argv[0] == "broken":
             if len(argv) == 2:
                 usb = pathlib.Path(argv[1]).read_text()
-            before = [ok for ok, _ in cases(build(folder, usb))]
-            missed = tried = 0
-            for name, old, new in BROKEN:           # it counts only when a case that is ok today becomes wrong
-                if usb.count(old) != 1:
-                    print(f"-     {name}: this usb.h has other lines there, not tried")
-                    continue
-                tried += 1
-                now = [ok for ok, _ in cases(build(folder, change(usb, old, new)))]
-                bad = sum(was and not ok for was, ok in zip(before, now))
-                missed += not bad
-                print(f"{'ok   ' if bad else 'WRONG'} {name}: {bad} of {sum(before)} cases say WRONG", flush=True)
-            print(f"{tried - missed} of {tried} broken copies noticed, in the model on a PC")
-            return 1 if missed or tried < 5 else 0
+            return noticed(usb, folder, BROKEN, "usb.h")
         sys.exit(__doc__)
