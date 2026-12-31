@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - run: "! git grep -nE '^(<<<<<<<|>>>>>>>) '"                 # marks that a merge has left behind
       - run: python3 tools/check.py COURSE.md
       - run: python3 tools/pages.py --check
       - run: python3 tools/site.py --check

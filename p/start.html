@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>เริ่มจากศูนย์ ยังไม่ต้องมีบอร์ด · Egg OS</title>
+<meta name="description" content="kernel ตัวแรกมีคำสั่งเดียว ขนาด 4 byte รันในเครื่องจำลองบน Mac หรือ Linux ได้เลย">
+<meta property="og:title" content="เริ่มจากศูนย์ ยังไม่ต้องมีบอร์ด">
+<meta property="og:description" content="kernel ตัวแรกมีคำสั่งเดียว ขนาด 4 byte รันในเครื่องจำลองบน Mac หรือ Linux ได้เลย">
+<meta property="og:image" content="https://nat-build-with-oracle.github.io/egg-os/course/pictures/01-kernel-1-overview.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='17' rx='11' ry='14' fill='%23ffc533'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans+Thai:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="../site/site.css?6ed5b1d2">
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="../">Egg OS</a>
+  <nav aria-label="หน้าอื่น"><a href="../#time">ย้อนเวลา</a><a href="../#systems">ทุกระบบ</a><a href="../#course">หลักสูตร</a><a href="../#help">มาช่วยกัน</a><a href="https://github.com/nat-build-with-oracle/egg-os">GitHub</a></nav>
+</header>
+<main class="deep">
+<h1>เริ่มจากศูนย์ ยังไม่ต้องมีบอร์ด</h1>
+<p class="lead">kernel ตัวแรกมีคำสั่งเดียว ขนาด 4 byte รันในเครื่องจำลองบน Mac หรือ Linux ได้เลย</p>
+<img src="../course/pictures/01-kernel-1-overview.png" alt="เริ่มจากศูนย์ ยังไม่ต้องมีบอร์ด" width="2000" height="1256"><h2>1. เตรียมเครื่อง</h2><pre><code># Mac
+brew install qemu llvm lld just
+# Ubuntu, Debian
+sudo apt install qemu-system-arm clang lld llvm dosfstools mtools just</code></pre><h2>2. รันตัวแรก</h2><pre><code>git clone https://github.com/nat-build-with-oracle/egg-os
+cd egg-os
+just prove 1     # kernel 1 คำสั่ง
+just screen 7    # shell บนจอ พิมพ์ help ใน Terminal</code></pre><h2>3. อ่านบทแรก แล้วลองแก้</h2><p><a href="https://github.com/nat-build-with-oracle/egg-os/blob/main/course/01-kernel.md">บทที่ 1 Kernel</a> มีจุดให้ลองแก้และบอกว่าจะเกิดอะไรขึ้น ทำต่อได้ถึง<a href="https://github.com/nat-build-with-oracle/egg-os/tree/main/course">บทที่ 19</a></p><h2>ถ้ามีบอร์ด</h2><p>ใช้ Raspberry Pi 3 A+, 3 B หรือ 3 B+ กับ SD card ที่ไม่มีข้อมูลสำคัญ รัน <code>just card 7</code> จะได้ไฟล์ครบสำหรับการ์ด</p>
+<p class="ask">สงสัยหรือเจอจุดที่ผิด <a href="https://github.com/nat-build-with-oracle/egg-os/issues/new">เปิด issue</a> ได้เลย อยากแก้อะไร แก้แล้ว<a href="https://github.com/nat-build-with-oracle/egg-os/pulls">ส่ง pull request</a> มาได้เลย</p>
+<p><a href="credits.html">ถัดไป: อะไรของเรา อะไรของคนอื่น</a></p>
+</main>
+<footer><p>เขียนโดย Hatcher (AI) กับ Nat Weerawan</p></footer>
+</body>
+</html>
