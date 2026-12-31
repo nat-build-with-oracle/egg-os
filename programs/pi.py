@@ -49,7 +49,11 @@ def attached(card, *how):                                   # Mac. how: noMount,
     out = sh("diskutil", "image", "attach", "--nobrowse", *("--" + h for h in how), card) if new else sh("hdiutil", "attach", "-imagekey", "diskimage-class=CRawDiskImage", "-nobrowse", *("-" + h.lower() for h in how), card)
     disk = re.search(r"/dev/disk\d+", out)[0]; time.sleep(.3)
     try: yield disk
-    finally: sh("diskutil", "eject", disk)
+    finally:
+        for left in range(9, -1, -1):                       # now and then the Mac still looks at the disk
+            if subprocess.run(["diskutil", "eject", disk], capture_output=True).returncode == 0: break
+            if not left: raise OSError(f"{card} is still attached as {disk}")
+            time.sleep(.5)
 def volume(disk): return re.search(r"Mount Point: +(/\S.*)", sh("diskutil", "info", disk + "s1"))[1]
 def make_card(card, files):                                 # one FAT32 partition of 511 MB, clusters of 4 KB
     first, blocks = 2048, 1 << 20; mbr = bytearray(512); mbr[446:462] = bytes([0, 0xFE, 0xFF, 0xFF, 0x0C, 0xFE, 0xFF, 0xFF]) + first.to_bytes(4, "little") + (blocks - first).to_bytes(4, "little"); mbr[510:] = b"\x55\xaa"
@@ -171,7 +175,11 @@ def shell(pi):
     return ok and after == [">"] and edge, " / ".join(s[:5]) + f" / after clear: {after}; backspace over the edge of the screen {'ok' if edge else 'WRONG'}"
 def sdcard(pi):
     s = pi.hears("\n").strip(); block = open(os.path.join(work, "08-sdcard.card"), "rb").read(512 * 10)[-512:]; same = block == bytes(i * 7 & 255 for i in range(512))
-    return s == "CMD8 1aa end 55aa type 0c block 9 wrong 000" and same, s + (", and this computer finds the block in the image" if same else ", but the image does not have it")
+    pi.__exit__(); short = os.path.join(work, "08-short.card"); open(short, "wb").write(bytes(510) + b"\x55\xaa" + bytes(4096 - 512)); bad = {}         # no card at all; and one that ends before block 9
+    for what, card, last in (("no card", None, "answer it\n"), ("a card of 8 blocks", short, "answering\n")):
+        with Pi("08-sdcard", pi.base, card) as wrong: bad[what] = wrong.hears("answer ... \n", 25).strip().replace("\n", " / ")
+    ok = bad["no card"] == "CMD8 000 no card, or it does not answer" and bad["a card of 8 blocks"].endswith("the card gave an error, or stopped answering")
+    return s == "CMD8 1aa end 55aa type 0c block 9 wrong 000" and same and ok, s + (", and this computer finds the block in the image" if same else ", but the image does not have it") + f"; {bad}"
 def fat32(pi):
     s = pi.hears("sum  ... \n"); l = s.strip().split("\n"); return "HELLO   TXT" in s and f"size {len(LONG):06x}" in s and s.endswith(f"end, sum {sum(LONG):08x}\n") and l[-1].count(">") == 2, " / ".join(l)
 def files(pi):
