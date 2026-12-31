@@ -14,7 +14,7 @@
 **เขียนโค้ด**
 
 5. **ต่อเติม OS v4** (`programs/21-egg.c`) รวม shell, FAT32, scheduler, memory และ system call แล้ว ยังขาดภาษาไทย, directory ย่อย, USB keyboard, network และ system call ที่มากกว่า print กับ exit
-6. **Network (บทที่ 20)** ใช้ได้กับ adapter จำลอง (CDC-ECM) แล้ว ต่อไปคือ driver ของ adapter จริง (ASIX, Realtek) และกลับไปใช้ kernel ในการ์ดเมื่อโหลดไม่ได้
+6. **Network (บทที่ 20)** ใช้ได้กับ adapter จำลอง (CDC-ECM) แล้ว ต่อไปคือลองกับ Realtek RTL8153 ตัวจริง, driver ของ ASIX รุ่นที่ไม่มี CDC-ECM และกลับไปใช้ kernel ในการ์ดเมื่อโหลดไม่ได้
 7. **USB keyboard ของจริง** `19-keyboard.c` ใช้กับ keyboard จำลองผ่าน hub ได้แล้ว โค้ดสำหรับ keyboard ความเร็วต่ำ และ split transaction เขียนแล้วแต่ยังไม่เคยรัน ช่วยลองบนบอร์ดจริง (`just card 19-keyboard`) แล้วบอกรุ่นของ keyboard กับผลที่เห็น
 8. **FAT32** (`programs/tree.h`) ลองกับการ์ดเต็ม, cluster ขนาดเล็ก และไฟล์ใหญ่กว่า 64 KB
 9. **ภาษาไทยบนจอ** มีแล้วใน `programs/05-thai.c` (ในเครื่องจำลอง) โปรแกรมอื่นยังใช้ตัวอักษร ASCII ขนาด 8 x 8: ช่วยรวมเข้าด้วยกัน

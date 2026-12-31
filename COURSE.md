@@ -1076,7 +1076,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:356](programs/pi.py#L356)
+- 11.1 [pi.py:528](programs/pi.py#L528)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
@@ -1907,7 +1907,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Code**
 
-- 20.1 [net-usb.h:62](programs/net-usb.h#L62)
+- 20.1 [net-usb.h:105](programs/net-usb.h#L105)
 
   ```
   if (p[5] == 2 && p[6] == 6) ecm = 1;
@@ -1917,7 +1917,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   class 2 subclass 6 คือ ECM `p[2] & 0x80` คือ bit ที่บอกทิศของ endpoint ได้ bulk endpoint หนึ่งคู่: `in` รับ frame `out` ส่ง frame
 
-- 20.2 [net-tcp.h:44](programs/net-tcp.h#L44)
+- 20.2 [net-tcp.h:48](programs/net-tcp.h#L48)
 
   ```
   u32 n = p.n - header, skip = wanted - number;
@@ -1926,7 +1926,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   `number` คือเลขของ byte แรกใน segment `skip` คือส่วนที่เรามีแล้ว ถ้ามากกว่า `n` แปลว่าไม่ใช่อันถัดไป: มีของหายอยู่ข้างหน้า หรือเป็นของเก่า
 
-- 20.3 [20-network.c:138](programs/20-network.c#L138)
+- 20.3 [20-network.c:142](programs/20-network.c#L142)
 
   ```
   u32 sum = crc32(body, size);

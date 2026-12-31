@@ -60,7 +60,7 @@ What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down 
 - The LED can be seen: GPIO 29 is the ACT LED of the 3 A+, on at 1 (`bcm2837-rpi-3-a-plus.dts` in Linux). Other boards have it elsewhere.
 - USB: `19-usb.c` is the short one: it asks the firmware for the power, sets the FIFOs and waits for the plug, and takes a keyboard at the port of the board itself. `19-keyboard.c` has hubs, low speed and split transactions, too. No real keyboard or hub has been tried with either, and the lines for low speed and splits have never run: the emulator has no such devices.
 - The serial line: pin 15 is pulled up, so an open RX does not read as zeros.
-- Network: most adapters one can buy (ASIX, Realtek) are not CDC-ECM and need a driver of their own; real ones are high speed, and on a 3 B or 3 B+ they sit behind a hub. 20 handles none of that.
+- Network: 20 looks for a CDC-ECM configuration. By their data sheets RTL8152 and RTL8153 have one beside Realtek's own, so they should need no driver; the first AX88179 has none. On a 3 B or 3 B+ the adapter sits behind a hub, and 20 does not go through hubs. No real adapter has been tried.
 - `sd.h` has never spoken to a real card. **Use one without anything on it that you need.**
 
 **Learned:**

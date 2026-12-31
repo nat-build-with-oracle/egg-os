@@ -143,7 +143,7 @@ Hello
 ### ยังไม่ครบ
 
 - เห็นในเครื่องจำลองเท่านั้น ยังไม่ได้ลองบนบอร์ดจริง
-- adapter ที่หาซื้อได้ส่วนมากใช้ chip ของ ASIX หรือ Realtek ซึ่งต้องมี driver ของ chip นั้นเอง โปรแกรมนี้รู้จักแค่ CDC-ECM
+- adapter ที่หาซื้อได้ส่วนมากใช้ chip ของ ASIX หรือ Realtek โปรแกรมนี้รู้จักแค่ CDC-ECM ตามเอกสาร RTL8152 และ RTL8153 มี configuration นี้ให้เลือกด้วย ส่วน AX88179 รุ่นแรกไม่มีและต้องมี driver ของตัวเอง ยังไม่ได้ลองกับ adapter จริง
 - adapter จำลองเป็น full speed (packet 64 byte) ของจริงเป็น high speed และเมื่อต่อผ่าน hub (Raspberry Pi 3 B, 3 B+) ต้องมีโค้ดของ hub ก่อน
 - `net-usb.h` ไม่ได้ขอ firmware เปิดไฟให้ USB controller และตั้ง clock ของ controller คนละค่ากับ `usb.h` ของบทที่ 19 บนบอร์ดจริงอาจไม่ทำงาน
 - โหลดไม่ได้แล้วหยุด ยังไม่กลับไปใช้ kernel A ในการ์ดแบบบทที่ 13
@@ -160,7 +160,7 @@ checksum ของ TCP เป็นผลบวก 16 bit ความเสี�
 
 ### 20.1 USB LAN adapter
 
-[programs/net-usb.h:62](../programs/net-usb.h#L62)
+[programs/net-usb.h:105](../programs/net-usb.h#L105)
 
 ```c
 if (p[5] == 2 && p[6] == 6) ecm = 1;
@@ -172,7 +172,7 @@ class 2 subclass 6 คือ ECM `p[2] & 0x80` คือ bit ที่บอก�
 
 ### 20.2 Protocol
 
-[programs/net-tcp.h:44](../programs/net-tcp.h#L44)
+[programs/net-tcp.h:48](../programs/net-tcp.h#L48)
 
 ```c
 u32 n = p.n - header, skip = wanted - number;
@@ -183,7 +183,7 @@ if (skip > n) {
 
 ### 20.3 Network boot
 
-[programs/20-network.c:138](../programs/20-network.c#L138)
+[programs/20-network.c:142](../programs/20-network.c#L142)
 
 ```c
 u32 sum = crc32(body, size);
