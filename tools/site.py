@@ -60,12 +60,48 @@ def course():
             out.append(f'  <article class="chapter"><div><h4><a href="{REPO}/blob/main/course/{k}.md">{e(c["n"])}. {e(c["name"])}</a></h4><p>{e(", ".join(t[2] for t in c["topics"]))}</p></div><div class="pics">{pics}</div></article>')
         out.append("  </div>")
     return "\n".join(out)
-def card(n, w, i, src): return f'<div{" class=\'whole\'" if n == "Egg OS" else ""}>{zoom(i, i, n)}<h4>{e(n)}</h4><p>{e(w)}</p>' + f'<p class="src"><a href="{e(src)}">Source code</a></p></div>'
+def deep(n): return {"Egg OS": "egg-os", "ระบบที่ net-boot-pi โหลดมา": "net-boot-pi"}.get(n, n.split(" ")[0])
+def card(n, w, i, src): return f'<div{" class=\'whole\'" if n == "Egg OS" else ""}>{zoom(i, i, n)}<h4><a href="p/{deep(n)}.html">{e(n)}</a></h4><p>{e(w)}</p>' + f'<p class="src"><a href="p/{deep(n)}.html">ดูขั้นตอน</a> · <a href="{e(src)}">Source code</a></p></div>'
 rows = re.findall(r"\{ ((?:0x[0-9A-F]{2}(?:, )?){8}) \}", open("programs/font.h").read()); assert len(rows) == 95
 font = {chr(32 + i): [int(v, 16) for v in r.split(", ")] for i, r in enumerate(rows) if re.match(r"[A-Z0-9:? ]", chr(32 + i))}
 moments = [dict(zip(("time", "title", "text", "img", "kind", "link", "more", "big"), ("2026-" + m[0], *m[1:]))) for m in MOMENTS]
 fill = {"REPO": REPO, "COURSE": course(), "SYSTEMS": "\n".join(card(*s) for s in SYSTEMS), "HELP": "".join(f'<li><a href="{REPO}/issues/{n}">{e(w)}</a></li>' for n, w in HELP), "PLAIN": "".join(f"<li>{m[0]} {e(m[1])}: {e(m[2])}</li>" for m in MOMENTS), "MOMENTS": json.dumps(moments, ensure_ascii=False).replace("</", "<\\/"), "FONT": json.dumps(font, separators=(",", ":")), "NOW": moments[-1]["time"], "DOTS": "".join(f'<a href="#loop-{p["n"]}"><span>Loop {p["n"]}: {e(p["name"])}</span></a>' for p in loops),
         "DRAWN": "".join(f"<div>{zoom(b, i, w)}<h4>{e(w)}</h4></div>" for w, i, b in (("Flow OS", D + "1-flow-os.jpg", D + "1-flow-os.jpg"), ("First light", D + "2-first-light.jpg", D + "2-first-light.jpg"), ("พูดกับบอร์ด", D + "4-talk-to-the-pi.jpg", D + "4-talk-to-the-pi.jpg"), ("Bootloader 13 ขั้น", D + "5-bootloader.jpg", L + "bootloader.png"), ("20 บท", "pictures/chapters.jpg", "pictures/chapters.jpg")))}
+# ---- a page of its own for each system (its part of STORY.md), and three that answer what people ask: p/NAME.html
+def inline(t):                                                  # the little Markdown that STORY.md uses
+    t = e(t, quote=False); t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t); t = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", t)
+    return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{m[2] if m[2].startswith("http") else REPO + "/blob/main/" + m[2]}">{m[1]}</a>', t)
+def blocks(md):
+    out = []
+    for b in re.split(r"\n\s*\n", md.strip()):
+        m = re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", b.strip())
+        if m: src = m[2] if m[2].startswith("http") else "../" + m[2]; out.append(f'<a href="{e(src)}"><img src="{e(src)}" alt="{e(m[1])}"{size(m[2])}></a>')
+        elif re.match(r"1\. ", b): out.append("<h2>ขั้นตอน</h2><ol>" + "".join(f"<li>{inline(l.split('. ', 1)[1])}</li>" for l in b.split("\n")) + "</ol>")
+        elif b.startswith("**Source:**"): out.append(f"<h2>Source code</h2><p>{inline(b[len('**Source:**'):].strip())}</p>")
+        else: out.append(f"<p>{inline(b)}</p>")
+    return out
+pages = {}; HOME = "https://nat-build-with-oracle.github.io/egg-os/"
+for m in re.finditer(r"\n## (\d+)\. ([^\n]+)\n(.*?)(?=\n## \d+\. |\n<sub>)", open("STORY.md", encoding="utf-8").read(), re.S):
+    b = [x for x in re.split(r"\n\s*\n", m[3].strip()) if x.strip()]; words = next(x for x in b if not x.startswith(("!", "1.", "**Source"))); pic = re.search(r"!\[[^\]]*\]\(([^)]+)\)", m[3]); pic = pic[1] if pic else D + "4-talk-to-the-pi.jpg"
+    pages["egg-os" if m[2] == "Egg OS" else m[2].split(" ")[0]] = (m[2], re.sub(r"\[([^\]]+)\]\([^)]+\)|`", r"\1", words), "\n".join(blocks(m[3].replace(words, "", 1))), pic)
+B = REPO + "/blob/main/programs/"
+def row(what, does, files, said): return f"<tr><td><b>{what}</b><br>{does}</td><td>{' '.join(f'<a href=&quot;{B}{f}&quot;>{f}</a>'.replace('&quot;', chr(34)) for f in files)}</td><td><code>{e(said)}</code></td></tr>"
+pages["kernel"] = ("kernel, memory, scheduler, driver และ file system อยู่ตรงไหน", "โค้ดจริงของแต่ละส่วน กับผลที่ได้ตอนรันในเครื่องจำลอง เขียนเองตั้งแต่คำสั่งแรก ไม่มี Linux ไม่มี Circle",
+  "<table><tr><th>ส่วน</th><th>โค้ด</th><th>ผลตอนรัน</th></tr>" + row("Kernel", "เริ่มที่ 0x80000 ลงจาก EL2 ไป EL1 รับ system call จาก EL0", ["start.S", "17-syscall.c"], "hello from EL0 / class 24 at 00080000") + row("Memory manager", "จัดสรร page 4 KB, page table, MMU, cache", ["mmu.h", "16-mmu.c"], "mmu 1 cache 1 / page 801000 same / 0x403010 is 801010: 12345678 / class 25 at 00404000") + row("Scheduler", "timer interrupt สลับสอง task ที่ไม่ยอมหยุดเอง", ["15-scheduler.c", "vectors.inc"], "BBBBBAAAAAABBBBBBAAAAAA...") + row("Driver", "UART, framebuffer, SD card, USB keyboard", ["pi.h", "screen.h", "sd.h", "19-usb.c"], "class 3 keyboard, came: 'hello usb'") + row("File system", "FAT32 อ่านและเขียน ไฟล์อยู่หลังปิดเครื่อง", ["fat.h", "10-files.c"], "after power off and on: ['kept on the card'], fsck says clean") + "</table>"
+  "<h2>รันดูเอง</h2><pre><code>git clone " + REPO + "\ncd egg-os\njust prove</code></pre><p>คำสั่งเดียว build ทุกโปรแกรม เปิดในเครื่องจำลอง แล้วตรวจว่าได้ผลตามตาราง ถ้าไม่ตรงจะขึ้น WRONG GitHub รันคำสั่งเดียวกันนี้ทุกครั้งที่โค้ดเปลี่ยน <a href=\"" + REPO + "/actions\">ดูผลย้อนหลัง</a></p>"
+  "<h2>ที่ยังไม่มี</h2><ul><li>โปรแกรมเหล่านี้ยังไม่ได้ขึ้นบอร์ดจริง ระบบก่อนหน้าของเราขึ้นแล้ว</li><li>แต่ละส่วนยังเป็นโปรแกรมแยกกัน กำลังรวมเป็น OS ตัวเดียว</li></ul>", "pictures/os-v2.png")
+pages["start"] = ("เริ่มจากศูนย์ ยังไม่ต้องมีบอร์ด", "kernel ตัวแรกมีคำสั่งเดียว ขนาด 4 byte รันในเครื่องจำลองบน Mac หรือ Linux ได้เลย",
+  "<h2>1. เตรียมเครื่อง</h2><pre><code># Mac\nbrew install qemu llvm lld just\n# Ubuntu, Debian\nsudo apt install qemu-system-arm clang lld llvm dosfstools mtools just</code></pre><h2>2. รันตัวแรก</h2><pre><code>git clone " + REPO + "\ncd egg-os\njust prove 1     # kernel 1 คำสั่ง\njust screen 7    # shell บนจอ พิมพ์ help ใน Terminal</code></pre><h2>3. อ่านบทแรก แล้วลองแก้</h2><p><a href=\"" + REPO + "/blob/main/course/01-kernel.md\">บทที่ 1 Kernel</a> มีจุดให้ลองแก้และบอกว่าจะเกิดอะไรขึ้น ทำต่อได้ถึง<a href=\"" + REPO + "/tree/main/course\">บทที่ 19</a></p>"
+  "<h2>ถ้ามีบอร์ด</h2><p>ใช้ Raspberry Pi 3 A+, 3 B หรือ 3 B+ กับ SD card ที่ไม่มีข้อมูลสำคัญ รัน <code>just card 7</code> จะได้ไฟล์ครบสำหรับการ์ด</p>", "course/pictures/01-kernel-1-overview.png")
+pages["credits"] = ("อะไรของเรา อะไรของคนอื่น", "แยกให้ดูตรง ๆ ว่าส่วนไหนเขียนใหม่ ส่วนไหนใช้ของคนอื่น และใครเป็นคนเขียน",
+  "<table><tr><th>งาน</th><th>ของคนอื่นที่ใช้</th><th>ที่เขียนใหม่</th></tr><tr><td><b>Egg OS</b></td><td>font 8x8 (public domain) กับ firmware ของ Raspberry Pi ที่บอร์ดต้องมี</td><td>ทุกอย่างที่เหลือ ตั้งแต่คำสั่งแรก</td></tr><tr><td><b>Bootloader</b> ในรูปที่โพสต์</td><td><a href=\"https://github.com/rsta2/circle\">Circle</a> ของ R. Stange เป็นฐาน, FatFs, Monocypher, wpa_supplicant ไดรเวอร์ Wi-Fi USB ดัดแปลงจาก OpenBSD</td><td>ขั้นตอนโหลดระบบ ตรวจ SHA-256 กับลายเซ็น ส่งต่อให้ระบบ และ patch ของ Circle</td></tr><tr><td><b>ระบบบน OpenWrt</b></td><td>OpenWrt, Linux, Mesa, thClaws, herdr</td><td>โปรแกรมจอ เสียง และการคุมทั้งหมด</td></tr></table>"
+  "<h2>ใครเขียน</h2><p>โค้ดและบทเรียนเขียนโดย AI ชื่อ Hatcher ทำงานกับ Nat Weerawan ซึ่งเป็นคนกำหนดว่าจะทำอะไร และทดสอบกับบอร์ดจริง</p><h2>License</h2><p>Egg OS เป็น MIT ระบบที่ใช้ Circle เป็น GPL-3.0 รายชื่อเต็มอยู่ใน <a href=\"" + ALL + "bare-metal/net-boot-pi/LICENCES.md\">LICENCES.md</a> ของแต่ละระบบ ถ้าเจอส่วนไหนที่ยังไม่ได้ให้เครดิต บอกเราได้เลย เราแก้ให้</p>", D + "3-three-ways.jpg")
+frame = open("site/page.html", encoding="utf-8").read(); names = list(pages); written = {}
+for i, (n, (title, what, body, pic)) in enumerate(pages.items()):
+    nxt = names[(i + 1) % len(names)]; t = frame
+    for k, v in {"TITLE": e(title), "WHAT": e(what), "SHARE": e(pic if pic.startswith("http") else HOME + pic), "BODY": ("" if "<img" in body else f'<img src="{"" if pic.startswith("http") else "../"}{e(pic)}" alt="{e(title)}"{size(pic)}>') + body, "NEXT": nxt + ".html", "NEXTNAME": "ถัดไป: " + e(pages[nxt][0]), "REPO": REPO}.items(): t = t.replace(f"@@{k}@@", v)
+    assert "@@" not in t; written[f"p/{n}.html"] = t.replace('"../site/site.css"', f'"../site/site.css?{zlib.crc32(open("site/site.css", "rb").read()):08x}"')
+
 text = open("site/template.html", encoding="utf-8").read()
 for k, v in fill.items(): text = text.replace(f"@@{k}@@", v)
 assert "@@" not in text
@@ -73,6 +109,8 @@ for f in ("site/site.css", "site/site.js"):          # a browser keeps files for
     text = text.replace(f'"{f}"', f'"{f}?{zlib.crc32(open(f, "rb").read()):08x}"')
 for f in set(re.findall(r'(?:src|href)="((?:pictures|course|site)/[^"]+)"', text)) | {m[k] for m in moments for k in ("img", "big") if m.get(k, "http")[:4] != "http"}: assert os.path.exists(f.split("?")[0]), f
 for rule in re.findall(r"[^{}]+\{[^{}]*overflow(?:-[xy])?: (?:auto|scroll)[^{}]*\}", open("site/site.css").read()): assert "scrollbar-" in rule, "a box that scrolls has to say how its scrollbar looks, else it gets the one of the page: " + rule.strip()[:80]
-if "--check" in sys.argv:
-    ok = os.path.exists("index.html") and open("index.html", encoding="utf-8").read() == text; print("site: ok" if ok else "index.html is old: run tools/site.py"); sys.exit(not ok)
-open("index.html", "w", encoding="utf-8").write(text); print("index.html:", len(text) // 1024, "KB,", len(set(re.findall(r'<img src="([^"]+)"', text)) | {m["img"] for m in moments}), "pictures,", len(moments), "moments")
+written["index.html"] = text; old = [f for f, t in written.items() if not os.path.exists(f) or open(f, encoding="utf-8").read() != t]
+if "--check" in sys.argv: print("\n".join(f"{f} is old: run tools/site.py" for f in old) or "site: ok"); sys.exit(bool(old))
+os.makedirs("p", exist_ok=True)
+for f, t in written.items(): open(f, "w", encoding="utf-8").write(t)
+print("index.html:", len(text) // 1024, "KB,", len(moments), "moments,", len(pages), "pages in p/:", " ".join(pages))

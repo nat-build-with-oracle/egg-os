@@ -69,24 +69,14 @@ flowchart TD
 | [5. flow-os-wasm](#5-flow-os-wasm) | เบราว์เซอร์ | ไม่ต้องใช้บอร์ด | เปิดแล้ว |
 | [6. board-os-template](#6-board-os-template) | ทั้งสามแบบ | ยัง | เปิดแล้ว |
 | [7. thai-stt-esp32](#7-thai-stt-esp32) | ESP32 | แล้ว | เปิดแล้ว |
-<<<<<<< HEAD
-| [8. cat-lab-wifi-stick](#8-cat-lab-wifi-stick) | Circle | แล้ว ผ่านสาย LAN | เปิดแล้ว |
-=======
 | [8. cat-lab-wifi-stick](#8-cat-lab-wifi-stick) | Circle | แล้ว จาก SD card ของตัวเอง ต่อสาย LAN | เปิดแล้ว |
->>>>>>> 55ea8cf6ffd1e100d2e3a4a5b3c98e11637e18d9
 | [9. net-boot-pi](#9-net-boot-pi) | Circle | แล้ว | เปิดแล้ว |
 | [10. wasi-pi](#10-wasi-pi) | Circle | ยัง | เปิดแล้ว |
 | [11. hatcher-os](#11-hatcher-os) | Circle | ยัง | เปิดแล้ว |
 | [12. voice-pi](#12-voice-pi) | Circle | แล้ว รุ่นก่อนหน้า | เปิดแล้ว |
-<<<<<<< HEAD
-| [13. browser-linux](#13-browser-linux) | Linux เล็ก | แล้ว ผ่านสาย LAN | เปิดแล้ว |
-| [14. claw-pi](#14-claw-pi) | Circle | แล้ว | เปิดแล้ว |
-| [15. claw-openwrt และ openwrt-gpu](#15-claw-openwrt-และ-openwrt-gpu) | OpenWrt | แล้ว | เปิดแล้ว |
-=======
 | [13. browser-linux](#13-browser-linux) | Linux เล็ก | แล้ว จาก SD card ของตัวเอง ต่อสาย LAN | เปิดแล้ว |
 | [14. claw-pi](#14-claw-pi) | Circle | แล้ว โหลดผ่านสาย LAN | เปิดแล้ว |
 | [15. claw-openwrt และ openwrt-gpu](#15-claw-openwrt-และ-openwrt-gpu) | OpenWrt | แล้ว โหลดผ่านสาย LAN ตอบด้วยโมเดลทดสอบ | เปิดแล้ว |
->>>>>>> 55ea8cf6ffd1e100d2e3a4a5b3c98e11637e18d9
 | [16. Egg OS](#16-egg-os) | ไม่มีอะไรเลย | ยัง | repository นี้ |
 
 ## 1. rpi-vnc-boot
@@ -105,7 +95,7 @@ Raspberry Pi OS ที่เปิดเครื่องแล้วแสด�
 
 ![งานเดียวกันบน OpenWrt](https://raw.githubusercontent.com/Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif)
 
-งานเดียวกันบน OpenWrt ทั้งระบบดาวน์โหลด 13 MB
+แสดงจอของคอมพิวเตอร์อีกเครื่อง แบบเดียวกับ rpi-vnc-boot แต่อยู่บน OpenWrt ทั้งระบบดาวน์โหลด 13 MB
 
 1. [ลองในเบราว์เซอร์](https://soul-brews-studio.github.io/rpi-vnc-openwrt/) ไม่ต้องติดตั้งอะไร
 2. หรือ clone แล้วสั่ง `just build`
@@ -117,7 +107,7 @@ Raspberry Pi OS ที่เปิดเครื่องแล้วแสด�
 
 ![Cat Lab OS แบบไม่มี Linux](https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif)
 
-งานเดียวกันอีกครั้ง คราวนี้ไม่มี Linux ทั้งระบบเป็นโปรแกรมเดียวขนาด 2 ถึง 3 MB
+แสดงจอของคอมพิวเตอร์อีกเครื่องโดยไม่มี Linux ทั้งระบบเป็นโปรแกรมเดียวขนาด 2 ถึง 3 MB
 
 1. clone แล้วสั่ง `just build`
 2. `just up` เปิด Raspberry Pi 4 จำลอง
@@ -175,7 +165,7 @@ Raspberry Pi OS ที่เปิดเครื่องแล้วแสด�
 
 ![Cat Lab OS ต่อเครือข่ายผ่าน Wi-Fi USB](pictures/systems/cat-lab-wifi-stick.jpg)
 
-ต่อยอดจากข้อ 3 ให้ใช้ Wi-Fi USB หรือสาย LAN บน Raspberry Pi 3 A+
+ต่อยอดจาก rpi-vnc-baremetal ให้ใช้ Wi-Fi USB หรือสาย LAN บน Raspberry Pi 3 A+
 
 1. เสียบ Wi-Fi USB หรือสาย LAN
 2. จอแสดง IP address ตัวใหญ่
@@ -259,7 +249,7 @@ Raspberry Pi ที่เปิดเบราว์เซอร์ให้ AI 
 
 ## 15. claw-openwrt และ openwrt-gpu
 
-งานเดียวกับข้อ 14 บน OpenWrt แต่ตัว agent รันในบอร์ดเอง ส่วนโมเดลภาษาอยู่นอกบอร์ด และชิปกราฟิกเป็นตัววาดลูกกลม บนบอร์ดจริงเมื่อ 30 ธันวาคมวาดได้ 58 ถึง 60 ภาพต่อวินาที ตลอดการทดสอบ 30 นาที ยังไม่มีภาพจอ เพราะเครื่องจำลองไม่มีชิปกราฟิกตัวนี้
+พูดกับ Raspberry Pi แล้ว AI agent ตอบ แบบเดียวกับ claw-pi แต่อยู่บน OpenWrt ตัว agent รันในบอร์ดเอง ส่วนโมเดลภาษาอยู่นอกบอร์ด และชิปกราฟิกเป็นตัววาดลูกกลม บนบอร์ดจริงเมื่อ 30 ธันวาคมวาดได้ 58 ถึง 60 ภาพต่อวินาที ตลอดการทดสอบ 30 นาที ภาพเป็นภาพร่าง เพราะเครื่องจำลองไม่มีชิปกราฟิกตัวนี้
 
 1. net-boot-pi โหลด OpenWrt ผ่านเครือข่าย
 2. ชิปกราฟิกวาดลูกกลม
