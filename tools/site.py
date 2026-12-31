@@ -44,18 +44,18 @@ def zoom(big, small, words): return f'<a class="zoom" href="{e(big)}"><img src="
 def course():
     out = []
     for p in loops:
-        out.append(f'  <div class="loop"><h3>Loop {p["n"]}: {e(p["name"])}</h3><p>{e(p["end"])}</p>{zoom(f"{L}loop-{p["n"]}.png", f"course/pictures/loop-{p["n"]}-strip.jpg", f"Loop {p["n"]} {p["name"]}")}')
+        out.append(f'  <div class="loop" id="loop-{p["n"]}"><h3>Loop {p["n"]}: {e(p["name"])}</h3><p>{e(p["end"])}</p>{zoom(f"{L}loop-{p["n"]}.png", f"course/pictures/loop-{p["n"]}-strip.jpg", f"Loop {p["n"]} {p["name"]}")}')
         for c in p["chapters"]:
             k = slug(c); name = f"บทที่ {c['n']} {c['name']}"; P = "course/pictures/"
             pics = zoom(f"{L}{k}.png", f"{P}{k}-strip.jpg", name) + "".join(zoom(f"{P}{k}-{f}.png", f"{P}{k}-{f}.png", f"{name}: {w}") for f, w in (("1-overview", "ผัง"), ("2-code", "โค้ด")) if os.path.exists(f"{P}{k}-{f}.png"))
             out.append(f'  <article class="chapter"><div><h4><a href="{REPO}/blob/main/course/{k}.md">{e(c["n"])}. {e(c["name"])}</a></h4><p>{e(", ".join(t[2] for t in c["topics"]))}</p></div><div class="pics">{pics}</div></article>')
         out.append("  </div>")
     return "\n".join(out)
-def card(n, w, i, src): return f'<div>{zoom(i, i, n)}<h4>{e(n)}</h4><p>{e(w)}</p>' + (f'<p class="src"><a href="{e(src)}">Source code</a></p>' if src else '<p class="src">Source code ยังไม่เปิด</p>') + "</div>"
+def card(n, w, i, src): return f'<div{" class=\'whole\'" if n == "Egg OS" else ""}>{zoom(i, i, n)}<h4>{e(n)}</h4><p>{e(w)}</p>' + (f'<p class="src"><a href="{e(src)}">Source code</a></p>' if src else '<p class="src">Source code ยังไม่เปิด</p>') + "</div>"
 rows = re.findall(r"\{ ((?:0x[0-9A-F]{2}(?:, )?){8}) \}", open("programs/font.h").read()); assert len(rows) == 95
 font = {chr(32 + i): [int(v, 16) for v in r.split(", ")] for i, r in enumerate(rows) if re.match(r"[A-Z0-9:? ]", chr(32 + i))}
 moments = [dict(zip(("time", "title", "text", "img", "kind", "link", "more", "big"), ("2026-" + m[0], *m[1:]))) for m in MOMENTS]
-fill = {"REPO": REPO, "COURSE": course(), "SYSTEMS": "\n".join(card(*s) for s in SYSTEMS), "HELP": "".join(f'<li><a href="{REPO}/issues/{n}">{e(w)}</a></li>' for n, w in HELP), "PLAIN": "".join(f"<li>{m[0]} {e(m[1])}: {e(m[2])}</li>" for m in MOMENTS), "MOMENTS": json.dumps(moments, ensure_ascii=False).replace("</", "<\\/"), "FONT": json.dumps(font, separators=(",", ":")), "NOW": moments[-1]["time"],
+fill = {"REPO": REPO, "COURSE": course(), "SYSTEMS": "\n".join(card(*s) for s in SYSTEMS), "HELP": "".join(f'<li><a href="{REPO}/issues/{n}">{e(w)}</a></li>' for n, w in HELP), "PLAIN": "".join(f"<li>{m[0]} {e(m[1])}: {e(m[2])}</li>" for m in MOMENTS), "MOMENTS": json.dumps(moments, ensure_ascii=False).replace("</", "<\\/"), "FONT": json.dumps(font, separators=(",", ":")), "NOW": moments[-1]["time"], "DOTS": "".join(f'<a href="#loop-{p["n"]}"><span>Loop {p["n"]}: {e(p["name"])}</span></a>' for p in loops),
         "DRAWN": "".join(f"<div>{zoom(b, i, w)}<h4>{e(w)}</h4></div>" for w, i, b in (("Flow OS", D + "1-flow-os.jpg", D + "1-flow-os.jpg"), ("First light", D + "2-first-light.jpg", D + "2-first-light.jpg"), ("พูดกับบอร์ด", D + "4-talk-to-the-pi.jpg", D + "4-talk-to-the-pi.jpg"), ("Bootloader 13 ขั้น", D + "5-bootloader.jpg", L + "bootloader.png"), ("20 บท", "pictures/chapters.jpg", "pictures/chapters.jpg")))}
 text = open("site/template.html", encoding="utf-8").read()
 for k, v in fill.items(): text = text.replace(f"@@{k}@@", v)

@@ -39,7 +39,7 @@ function ago(t) { const h = Math.round((now - t) / MS); return h < 0 ? "หล�
 function show(i) {
   if (i === current) return; M[current]?.mark?.classList.remove("here"); current = i; const m = M[i]; m.mark?.classList.add("here");
   $("title").textContent = m.title; $("text").textContent = m.text; $("more").href = m.link; $("more").textContent = m.more; $("kind").textContent = m.kind;
-  const img = $("shown"); img.hidden = !!m.later; $("egg").toggleAttribute("hidden", !m.later); $("glass").style.cursor = m.later ? "default" : "";
+  const img = $("shown"); img.hidden = !!m.later; $("egg").toggleAttribute("hidden", !m.later); $("glass").disabled = !!m.later; $("glass").classList.toggle("own", !!m.img?.endsWith("os-v2.png"));
   if (!m.later) { img.src = m.img; img.alt = m.title; img.classList.remove("arrive"); void img.offsetWidth; img.classList.add("arrive"); }
   $("back").disabled = !i; $("next").disabled = i === M.length - 1; dial.setAttribute("aria-valuemax", M.length - 1); dial.setAttribute("aria-valuenow", i); dial.setAttribute("aria-valuetext", m.time ? `${m.time.slice(5)} ${m.title}` : m.title);
 }
@@ -57,6 +57,18 @@ dial.addEventListener("pointerdown", e => { stop(); trip++; target = null; dragg
 addEventListener("pointermove", e => { if (!hold) return; const by = e.clientX - hold.x; if (Math.abs(by) > 4) { dragged = true; dial.classList.add("held"); } if (dragged) dial.scrollLeft = hold.left - by; });
 addEventListener("pointerup", () => { hold = null; dial.classList.remove("held"); });
 dial.addEventListener("wheel", () => { stop(); trip++; target = null; }, { passive: true });
+
+// where the reader is: the item in the navbar, the dot at the right
+const dots = [...document.querySelectorAll(".dots a")], menu = [...document.querySelectorAll('nav a[href^="#"]')], places = dots.map(a => document.querySelector(a.getAttribute("href"))); let here = -1, aimed = null;
+const mark = (list, on) => list.forEach(a => a === on ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current"));
+function where() {
+  let k = 0; places.forEach((p, i) => { if (p.getBoundingClientRect().top <= innerHeight * .3) k = i; }); if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) k = places.length - 1; if (aimed !== null) k = aimed;
+  if (k === here) return; here = k; dots.forEach((a, i) => a.classList.toggle("past", i < k)); mark(dots, dots[k]); const part = "#" + places[k].closest("section").id; mark(menu, menu.find(a => a.getAttribute("href") === part));
+  document.querySelectorAll('[data-go="top"], [data-go="-1"]').forEach(b => b.disabled = !k); document.querySelectorAll('[data-go="1"], [data-go="end"]').forEach(b => b.disabled = k === places.length - 1);
+}
+addEventListener("scroll", where, { passive: true }); addEventListener("scrollend", () => { aimed = null; where(); }); addEventListener("wheel", () => { aimed = null; }, { passive: true }); addEventListener("resize", where); where();
+dots.forEach((a, i) => a.addEventListener("click", () => { aimed = i; }));
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { const go = b.dataset.go, k = go === "top" ? 0 : go === "end" ? places.length - 1 : here + +go; aimed = k; go === "top" ? scrollTo(0, 0) : go === "end" ? scrollTo(0, document.documentElement.scrollHeight) : places[k].scrollIntoView(); where(); });
 
 // large pictures
 const big = $("big"), pan = $("pan"), bigimg = $("bigimg");
