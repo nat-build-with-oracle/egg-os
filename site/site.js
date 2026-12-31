@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id), HOUR = 24, MS = 3600e3, at = s => Date.parse(s.replace(" ", "T") + ":00Z");
 const start = at("2026-12-26 08:00"), now = at(NOW), later = now + 14 * MS, end = later + 2 * MS;
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), dial = $("dial"), track = $("track"), box = document.querySelector(".machine");
-const M = [...MOMENTS.map(m => ({ ...m, t: at(m.time) })), { t: later, later: true, title: "วันที่ไข่ฟัก", text: "ยังไม่มีใครรู้ว่าวันไหน ทุกอย่างผ่านในเครื่องจำลองแล้ว แต่ยังไม่มีใครเห็น Egg OS บนบอร์ดจริง", kind: "ยังไม่มีภาพ คุณส่งภาพแรกมาได้", link: "https://github.com/nat-build-with-oracle/egg-os/issues/1", more: "เป็นคนแรกที่ลองบนบอร์ดจริง" }];
+const M = [...MOMENTS.map(m => ({ ...m, t: at(m.time) })), { t: later, later: true, title: "วันที่ไข่ฟัก", text: "ระบบก่อนหน้านี้รันบนบอร์ดจริงมาแล้วหลายตัว โหลดผ่านสาย LAN ด้วย bootloader ของเราเอง ตัวต่อไปที่จะขึ้นบอร์ดทางเดียวกันคือ Egg OS", kind: "ยังไม่มีภาพ คุณส่งภาพแรกมาได้", link: "https://github.com/nat-build-with-oracle/egg-os/issues/1", more: "เป็นคนแรกที่ลองบนบอร์ดจริง" }];
 const x = t => (t - start) / MS * HOUR, last = M.length - 2;
 let current = -1, playing = 0;
 
