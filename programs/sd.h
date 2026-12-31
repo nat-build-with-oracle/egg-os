@@ -10,20 +10,27 @@
 #define SHOWN     REG(EMMC + 0x34)
 static u32 unit;                                    // a card up to 2 GB counts in bytes, a bigger one in blocks
 
+// The controller of the real chip can lose a write that follows another one within two clocks of the card
+// (Linux, sdhci-iproc.c, does the same). DATA is not touched by this. QEMU loses nothing
+static void spaced(void) { rest(70); }
+
 static u32 command(u32 code, u32 argument) {
     while (STATUS & 3) {}                           // a command or data is on its way
-    INTERRUPT = INTERRUPT;                          // forget what was before
-    ARGUMENT = argument; COMMAND = code;
+    if (code == 0x37020000) rest(10000);            // before CMD55: a card that starts up is not asked without a pause
+    spaced(); INTERRUPT = INTERRUPT; spaced();      // forget what was before; BLOCKS may just have been written
+    ARGUMENT = argument; spaced(); COMMAND = code; spaced();
     while (!(INTERRUPT & 0x8001)) {}                // done, or an error
+    if (!code) rest(2000);                          // after CMD0 the card needs a moment
     return RESPONSE;
 }
 static u32 sd_on(void) {                            // gives back what the card said to CMD8
     u32 r, volt;
     GPFSEL(4) |= 0x3F << 24; GPFSEL(5) |= 0xFFF;    // pins 48 to 53 = 111 = ALT3: the card belongs to the EMMC controller
+    GPFSEL(3) &= ~(0x3FFFF << 12);                  // pins 34 to 39 = input: the WiFi chip must not be on the same controller
     CONTROL1 = 1 << 24; while (CONTROL1 >> 24 & 1) {}                       // reset the controller
-    SHOWN = 0xFFFFFFFF;
-    CONTROL1 = 0xE << 16 | 0x68 << 8 | 1; while (!(CONTROL1 & 2)) {}        // a slow clock for the start
-    CONTROL1 |= 4;
+    SHOWN = 0xFFFFFFFF; spaced();
+    CONTROL1 = 0xE << 16 | 0x40 << 8 | 1 << 6 | 1; while (!(CONTROL1 & 2)) {}   // clock / (2 * 320): at most 400 kHz for the start
+    spaced(); CONTROL1 |= 4; rest(2000);            // the card gets its first clocks
     command(0x00000000, 0);                         // CMD0: reset the card
     volt = command(0x08020000, 0x1AA);              // CMD8: 3.3 V, all right?
     do {

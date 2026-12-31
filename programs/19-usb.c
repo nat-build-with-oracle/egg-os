@@ -5,13 +5,22 @@ enum {                                              // DWC2, the host controller
     CHANNEL = USB + 0x500, HAPPENED = USB + 0x508, SIZE = USB + 0x510, MEMORY = USB + 0x514 };
 enum { DATA0 = 0, DATA1 = 2, SETUP = 3 };
 static u32 address, packet = 8;                     // a new device answers at address 0
+static u32 slow;                                    // bit 17 of a channel: the device speaks 1.5 Mbit/s
+
+static void power_on(void) {                        // ask the firmware for the power of the USB controller
+    static volatile u32 ask[8] BUFFER = { sizeof ask, 0, 0x28001, 8, 8, 3, 3, 0 };   // device 3 = USB; 3 = on, and wait
+    while (REG(MAILBOX + 0x18) & 0x80000000) {}
+    REG(MAILBOX + 0x20) = (u32)(u64)ask | 8;
+    while (REG(MAILBOX + 0x18) & 0x40000000) {}
+    (void)REG(MAILBOX);
+}
 
 static u32 transfer(u32 endpoint, u32 in, u32 pid, void *data, u32 n) {     // through channel 0. 1: done
     u32 packets = n ? (n + packet - 1) / packet : 1;
     REG(HAPPENED) = 0xFFFFFFFF;                     // forget what was before
     REG(SIZE) = pid << 29 | packets << 19 | (in ? packets * packet : n);
     REG(MEMORY) = (u32)(u64)data | 0xC0000000;      // the controller reads and writes RAM itself, with bus addresses
-    REG(CHANNEL) = 1u << 31 | address << 22 | 1 << 20 | (endpoint ? 3 : 0) << 18 | in << 15 | endpoint << 11 | packet;
+    REG(CHANNEL) = 1u << 31 | address << 22 | 1 << 20 | (endpoint ? 3 : 0) << 18 | in << 15 | endpoint << 11 | slow | packet;
     while (!(REG(HAPPENED) & 2)) {}                 // until the channel has halted
     return REG(HAPPENED) & 1;
 }
@@ -23,14 +32,20 @@ static int control(u32 type, u32 request, u32 value, void *data, u32 n) {
         && transfer(0, !n, DATA1, 0, 0);                                    // received
 }
 static void port_on(void) {
+    power_on();
     REG(RESET) = 1; while (REG(RESET) & 1) {}       // the controller
     REG(CONFIG) |= 1 << 29; rest(50000);            // we are the host
     REG(AHB) = 1 << 5;                              // DMA
-    REG(HOST) = 1;                                  // 48 MHz
+    REG(USB + 0x024) = 1024;                        // the FIFOs, in words, one after the other: receive,
+    REG(USB + 0x028) = 1024 << 16 | 1024;           // send (control and bulk), where it begins
+    REG(USB + 0x100) = 1024 << 16 | 2048;           // send (interrupt), where it begins
+    REG(HOST) = 0;                                  // the clock of this chip's PHY: 30 or 60 MHz
     REG(PORT) = 1 << 12;                            // 5 V on
     while (!(REG(PORT) & 1)) {}                     // until something is plugged in
+    rest(100000);                                   // the plug has to sit still
     REG(PORT) = 1 << 12 | 1 << 8; rest(50000);      // port reset: the device answers at address 0 now
     REG(PORT) = 1 << 12; rest(20000);
+    slow = (REG(PORT) >> 17 & 3) == 2 ? 1 << 17 : 0;    // the speed of what answered
 }
 static char letter(u8 code) { return code >= 4 && code < 30 ? 'a' + code - 4 : code == 0x2C ? ' ' : code == 0x28 ? '\n' : 0; }
 

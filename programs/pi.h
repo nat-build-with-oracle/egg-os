@@ -15,6 +15,9 @@ static void hex(u64 v, int digits) { while (digits--) put("0123456789abcdef"[v >
 static void uart_on(void) {
     GPFSEL(1) = (GPFSEL(1) & ~(0x3F << 12)) | 4 << 12 | 4 << 15;                        // pins 14 and 15 = ALT0
     GPFSEL(3) &= ~(0x3F << 6);                  // pins 32 and 33 = input: on the board Bluetooth would share this UART
+    REG(GPIO + 0x94) = 2; for (int i = 0; i < 150; i++) (void)REG(GPIO);                // pin 15 (RX) is pulled up: with no cable it would read
+    REG(GPIO + 0x98) = 1 << 15; for (int i = 0; i < 150; i++) (void)REG(GPIO);          // as a stream of zeros. These are the steps of the
+    REG(GPIO + 0x94) = 0; REG(GPIO + 0x98) = 0;                                         // manual: GPPUD, wait, GPPUDCLK0, wait, take away
     REG(UART + 0x30) = 0; REG(UART + 0x24) = 26; REG(UART + 0x28) = 3; REG(UART + 0x2C) = 0x70; REG(UART + 0x30) = 0x301;
 }
 

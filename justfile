@@ -26,6 +26,11 @@ screen number:
 card number:
     @python3 -I programs/pi.py card {{ number }}
 
+# A folder for a network boot loader, without writing a card: just lan 4 egg
+[group('programs')]
+lan number *more:
+    @python3 -I programs/pi.py lan {{ number }} {{ more }}
+
 # The instructions of a program: just dis 1
 [group('programs')]
 dis number:

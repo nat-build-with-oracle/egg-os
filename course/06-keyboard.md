@@ -102,7 +102,7 @@ Terminal ส่งหลาย byte ต่อกัน เช่น 27, `[`, `A`
 
 ### 6.1 UART RX
 
-[programs/uart.inc:18](../programs/uart.inc#L18)
+[programs/uart.inc:30](../programs/uart.inc#L30)
 
 ```asm
 mov  w1, #0x70

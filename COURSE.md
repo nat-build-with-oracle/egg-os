@@ -576,7 +576,7 @@ USB keyboard อยู่ในบทที่ 19 เพราะต้องม
 
 **Code**
 
-- 6.1 [uart.inc:18](programs/uart.inc#L18)
+- 6.1 [uart.inc:30](programs/uart.inc#L30)
 
   ```
   mov  w1, #0x70
@@ -785,7 +785,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
 **Code**
 
-- 8.1 [sd.h:27](programs/sd.h#L27)
+- 8.1 [sd.h:34](programs/sd.h#L34)
 
   ```
   command(0x00000000, 0);
@@ -801,7 +801,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
   byte บนสุดคือหมายเลข command: `0x08020000` คือ CMD8 `0x29020000` คือ ACMD41 วนจน bit 31 ของคำตอบเป็น 1 คือ card พร้อม แล้ว CMD3 ให้ RCA และ CMD7 เลือก card
 
-- 8.2 [sd.h:43](programs/sd.h#L43)
+- 8.2 [sd.h:50](programs/sd.h#L50)
 
   ```
   BLOCKS = 1 << 16 | 512;
@@ -812,7 +812,7 @@ SD card อ่านและเขียนเป็น block ขนาด 512 
 
   `0x11220010` คือ CMD17 argument คือ block ที่ต้องการ รอจน controller แจ้งว่าข้อมูลมาแล้ว (`0x20`) แล้วอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte
 
-- 8.3 [sd.h:52](programs/sd.h#L52)
+- 8.3 [sd.h:59](programs/sd.h#L59)
 
   ```
   command(0x18220000, block * unit);
@@ -1075,7 +1075,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:199](programs/pi.py#L199)
+- 11.1 [pi.py:200](programs/pi.py#L200)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
@@ -1354,7 +1354,7 @@ Interrupt ให้ hardware แจ้ง CPU เอง kernel จึงไม�
 
 **Code**
 
-- 14.1 [pi.h:27](programs/pi.h#L27)
+- 14.1 [pi.h:30](programs/pi.h#L30)
 
   ```
   "msr hcr_el2, %0\n"
@@ -1817,20 +1817,21 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Code**
 
-- 19.1 [19-usb.c:27](programs/19-usb.c#L27)
+- 19.1 [19-usb.c:37](programs/19-usb.c#L37)
 
   ```
   REG(CONFIG) |= 1 << 29; rest(50000);
   REG(AHB) = 1 << 5;
   …
   while (!(REG(PORT) & 1)) {}
+  rest(100000);
   REG(PORT) = 1 << 12 | 1 << 8; rest(50000);
   REG(PORT) = 1 << 12; rest(20000);
   ```
 
   `1 << 29` ให้ DWC2 เป็นฝั่ง host `1 << 5` ให้อ่านเขียน RAM เอง (DMA) รอ bit 0 ของ PORT คือมีอุปกรณ์เสียบ แล้วสั่ง port reset ด้วย `1 << 8` นาน 50 ms อุปกรณ์จะตอบที่ address 0
 
-- 19.2 [19-usb.c:40](programs/19-usb.c#L40)
+- 19.2 [19-usb.c:55](programs/19-usb.c#L55)
 
   ```
   control(0x80, 6, 0x100, d, 8); packet = d[7];
@@ -1843,7 +1844,7 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
   ค่าที่สองคือ request: 6 คือ GET_DESCRIPTOR `0x100` ถามอุปกรณ์ `0x200` ถาม configuration, 5 คือ SET_ADDRESS, 9 คือ SET_CONFIGURATION หลังจากนี้อุปกรณ์จึงเริ่มทำงาน
 
-- 19.3 [19-usb.c:55](programs/19-usb.c#L55)
+- 19.3 [19-usb.c:70](programs/19-usb.c#L70)
 
   ```
   if (!transfer(1, 1, pid, now, 8)) continue;
