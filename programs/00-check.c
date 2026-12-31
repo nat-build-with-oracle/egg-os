@@ -40,7 +40,7 @@ static void add_hex(u64 v, int digits) { while (digits--) add((char[]){ "0123456
 
 static void begin(const char *name) {               // first the name alone: if the board stands still now, the photo shows where
     draw(name, 0, line, INK); draw("...", 7, line, AMBER);
-    for (int i = 0, over = 0; i < 7; i++) { over |= !name[i]; send(over ? ' ' : name[i]); }
+    for (int i = 0, over = 0; i < 7; i++) { over = over || !name[i]; send(over ? ' ' : name[i]); }
     length = 0; words[0] = 0;
 }
 static void end(int how) {                          // what add() has collected is the rest of the line
@@ -55,10 +55,11 @@ static void say_line(const char *s) { draw(s, 0, line++, INK); sends(s); send('\
 // ---- the firmware, asked through the mailbox
 
 static int no_firmware;
+// Two mailboxes: number 1 takes our requests (0x20, its status at 0x38), number 0 has the answers (0x00, its status at 0x18)
 static int mail(volatile u32 *m) {                  // 1: it has answered this request
     u32 mine = (u32)(u64)m | 8; u64 begin = us();
     if (no_firmware) return 0;                      // we have waited once, that is enough
-    while (REG(MAILBOX + 0x18) & 0x80000000) if (us() - begin > 1000000) { no_firmware = 1; return 0; }
+    while (REG(MAILBOX + 0x38) & 0x80000000) if (us() - begin > 1000000) { no_firmware = 1; return 0; }
     REG(MAILBOX + 0x20) = mine;
     for (;;) {
         if (!(REG(MAILBOX + 0x18) & 0x40000000) && REG(MAILBOX) == mine) return m[1] == 0x80000000;       // another answer is not ours
@@ -156,6 +157,7 @@ static u32 add_way(char *way, u32 parent, u32 port) {        // 1.2 = port 2 of 
     if (n < 7) way[n++] = '0' + port % 10;
     way[n] = 0; return n;
 }
+static int hub_inside;                              // a B has a hub on the board, with the LAN chip behind it. Something has to answer there
 static void usb_lines(void) {
     enum { ROOM = 5 };                              // lines on the screen; the serial line gets all
     static char told[800]; u32 lines = 0, n = heard_n; int bad = 0;
@@ -173,7 +175,7 @@ static void usb_lines(void) {
     if (how == LATE) add("not finished in 25 s"); else why_not(how);
     if (how == FINISHED) {
         if (founds) { add_number(founds); add(founds == 1 ? " device" : " devices"); }
-        else add(bad ? "nothing that answers" : "nothing is plugged in");
+        else { add(bad ? "nothing that answers" : hub_inside ? "not even the hub of this board" : "nothing is plugged in"); bad |= hub_inside; }
     }
     end(how != FINISHED || bad ? NOT : OK);
     u32 first = line;
@@ -279,13 +281,13 @@ static void start_screen(void) {                    // what screen_on() does, wi
     if (!no_picture) box(0, 0, WIDE, TALL, GROUND);
 }
 static void board_line(void) {                      // the parts of the code: "Raspberry Pi revision codes" in the documentation of Raspberry Pi
-    static const struct { u8 type; const char *name; } boards[] = { { 0x04, "Pi 2 B" }, { 0x08, "Pi 3 B" }, { 0x0D, "Pi 3 B+" }, { 0x0E, "Pi 3 A+" }, { 0x0A, "CM3" }, { 0x10, "CM3+" }, { 0x12, "Zero 2 W" } };
+    static const struct { u8 type, hub; const char *name; } boards[] = { { 0x04, 1, "Pi 2 B" }, { 0x08, 1, "Pi 3 B" }, { 0x0D, 1, "Pi 3 B+" }, { 0x0E, 0, "Pi 3 A+" }, { 0x0A, 0, "CM3" }, { 0x10, 0, "CM3+" }, { 0x12, 0, "Zero 2 W" } };
     int known = 0;
     begin("board");
     if (firmware(0x10002, 0)) {
         u32 code = got[0]; add_hex(code & 0xFFFFFF, 6); add(" ");
         for (u32 i = 0; i < sizeof boards / sizeof *boards; i++)
-            if (code >> 23 & 1 && (code >> 12 & 15) == 2 && (code >> 4 & 255) == boards[i].type) { known = 1; add(boards[i].name); add(" 1."); add_number(code & 15); }     // 2: BCM2837
+            if (code >> 23 & 1 && (code >> 12 & 15) == 2 && (code >> 4 & 255) == boards[i].type) { known = 1; add(boards[i].name); add(" 1."); add_number(code & 15); hub_inside = boards[i].hub; }     // 2: BCM2837
         if (!known) add("is no Pi 3 we know");
     }
     end(known ? OK : NOT);
@@ -369,7 +371,7 @@ void main(void) {
     card_lines();
     usb_lines();
     power_lines();                                  // after the work, and with everything at the USB switched on
-    begin("serial"); add(no_serial ? "the UART does not send" : "115200 baud, GPIO 14"); end(no_serial ? NOT : OK);
+    begin("serial"); add(no_serial ? "the UART does not send" : "the UART sends, GPIO 14"); end(no_serial ? NOT : OK);
 
     u32 took = power_on(), now = took;
     begin("time"); add_number(took); add(" s since power on"); end(OK); line--;
