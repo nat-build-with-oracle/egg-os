@@ -73,11 +73,11 @@ for (;;) { print("> "); read_line(line, sizeof line); run(line); }
 
 ### Parser
 
-`run` เดินไปจนเจอช่องว่างตัวแรก แล้วเขียน 0 ทับ `echo hi` จึงกลายเป็นข้อความสองชิ้นใน memory เดิม คือ `echo` กับ `hi` ไม่ต้องจองที่เพิ่ม ซึ่งดี เพราะเรายังไม่มี `malloc`
+`run` เดินไปจนเจอช่องว่างตัวแรก แล้วเขียน 0 ทับ `echo hi` จึงกลายเป็นข้อความสองชิ้นใน memory เดิม คือ `echo` กับ `hi` ไม่ต้องจองที่เพิ่ม ซึ่งดี เพราะเรายังไม่มี `malloc` (function ของ library ที่จอง memory ระหว่างรัน)
 
 ### Command table
 
-ชื่อคำสั่งอยู่คู่กับ function pointer ในตาราง `run` เทียบชื่อทีละแถว เจอแล้วเรียก function นั้น แถวสุดท้ายไม่มีชื่อ ใช้บอกว่าจบ
+ชื่อคำสั่งอยู่คู่กับ function pointer (ตัวแปรที่เก็บ address ของ function) ในตาราง `run` เทียบชื่อทีละแถว เจอแล้วเรียก function นั้น แถวสุดท้ายไม่มีชื่อ ใช้บอกว่าจบ
 
 ข้อดีคือเพิ่มคำสั่งได้โดยไม่แก้ shell และ `help` พิมพ์จากตารางเดียวกัน จึงไม่มีทางลืมปรับ บทที่ 10 ใช้ `shell.h` ไฟล์เดิม แต่ส่งตารางที่ยาวกว่าให้
 
@@ -101,7 +101,7 @@ for (;;) { print("> "); read_line(line, sizeof line); run(line); }
 
 ### ไปบอร์ดจริง
 
-`just card 7` สร้าง folder ที่มี firmware, `config.txt` และ `kernel8.img` copy ลง SD card ที่ format เป็น FAT32 ต่อจอ HDMI และสาย USB-UART แบบ 3.3 V ที่ GPIO 14 กับ 15 **ยังไม่มีใครลองบนบอร์ดจริง** ถ้าคุณลอง [บอกเราด้วยว่าเห็นอะไร](https://github.com/nat-build-with-oracle/egg-os/issues/1) ใช้การ์ดที่ไม่มีข้อมูลสำคัญ
+`just card 7` สร้าง folder ที่มี firmware, `config.txt` และ `kernel8.img` copy ลง SD card ที่ format เป็น FAT32 ต่อจอ HDMI และสาย USB-UART แบบ 3.3 V ที่ GPIO 14, 15 และ GND (สายดิน) **ยังไม่มีใครลองบนบอร์ดจริง** ถ้าคุณลอง [บอกเราด้วยว่าเห็นอะไร](https://github.com/nat-build-with-oracle/egg-os/issues/1) ใช้การ์ดที่ไม่มีข้อมูลสำคัญ
 
 ### คำถาม
 
