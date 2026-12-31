@@ -1075,7 +1075,7 @@ FAT32 จัด block เป็นไฟล์และ directory เปิด�
 
 **Code**
 
-- 11.1 [pi.py:199](programs/pi.py#L199)
+- 11.1 [pi.py:282](programs/pi.py#L282)
 
   ```
   FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
@@ -1864,40 +1864,75 @@ USB มีหลายชั้นที่สุดใน 5 bus ท้ายบ
 
 **Overview**
 
-เพิ่ม LAN ให้ bootloader ของ Loop 3 โหลด kernel จากคอมพิวเตอร์ได้  
-บทนี้ยังไม่มีโค้ด ใครอยากเขียน ยินดีรับครับ
+ให้บอร์ดขอ kernel จากคอมพิวเตอร์ผ่านสาย LAN ด้วย HTTP โดยไม่ถอด SD card  
+ทำงานในเครื่องจำลองกับ adapter ชนิด CDC-ECM ยังไม่ได้ลองบนบอร์ดจริง
 
-- [ ] 20.1 USB LAN adapter: Raspberry Pi 3 A+ ไม่มีช่อง LAN
-- [ ] 20.2 Protocol: DHCP, TCP, HTTP
-- [ ] 20.3 Network boot: โหลด, ตรวจ checksum, jump
+- [ ] 20.1 USB LAN adapter: CDC-ECM, bulk transfer
+- [ ] 20.2 Protocol: ARP, IPv4, DHCP, TCP, HTTP
+- [ ] 20.3 Network boot: ตรวจความยาวและ CRC-32, jump
 
 **Technical**
 
 ```
-         bootloader                   จาก Loop 3
+           20-network                 ย้ายตัวเองไป 0x1000000
               │
               ▼
        USB LAN adapter            20.1 USB LAN adapter
-              │                       ใช้ USB จากบทที่ 19
+              │                       CDC-ECM, bulk IN และ OUT
               ▼
             DHCP                  20.2 Protocol
-              │                       ได้ IP address
+              │                       ได้ IP, router, boot file
               ▼
-             TCP                      เชื่อมต่อกับคอมพิวเตอร์
+             ARP                      IP นี้คือ MAC อะไร
               │
               ▼
-      GET /kernel8.img                HTTP
+             TCP                      นับทุก byte, ของหายส่งใหม่
               │
               ▼
-          checksum                20.3 Network boot
-              │                       ใช้ขั้นตอนของบทที่ 12
+       GET /kernel.img                HTTP
+              │
+              ▼
+       length, CRC-32             20.3 Network boot
+              │
         ┌─────┴─────┐
         ▼           ▼
-      same        wrong               wrong หรือไม่มี LAN:
-        │           │                 ใช้ kernel A ใน SD card
+      same        wrong
+        │           │
         ▼           ▼
-    new kernel   kernel A
+     0x80000      stop                ไม่เริ่มอะไรเลย
 ```
+
+**Code**
+
+- 20.1 [net-usb.h:62](programs/net-usb.h#L62)
+
+  ```
+  if (p[5] == 2 && p[6] == 6) ecm = 1;
+  …
+  if (p[2] & 0x80) in = p[2] & 15; else out = p[2] & 15;
+  ```
+
+  class 2 subclass 6 คือ ECM `p[2] & 0x80` คือ bit ที่บอกทิศของ endpoint ได้ bulk endpoint หนึ่งคู่: `in` รับ frame `out` ส่ง frame
+
+- 20.2 [net-tcp.h:44](programs/net-tcp.h#L44)
+
+  ```
+  u32 n = p.n - header, skip = wanted - number;
+  if (skip > n) {
+  ```
+
+  `number` คือเลขของ byte แรกใน segment `skip` คือส่วนที่เรามีแล้ว ถ้ามากกว่า `n` แปลว่าไม่ใช่อันถัดไป: มีของหายอยู่ข้างหน้า หรือเป็นของเก่า
+
+- 20.3 [20-network.c:138](programs/20-network.c#L138)
+
+  ```
+  u32 sum = crc32(body, size);
+  if (sum != four(body + size)) return "wrong sum";
+  …
+  copy((u8 *)KERNEL, body, size);
+  ```
+
+  4 byte ท้ายไฟล์คือ CRC-32 ของส่วนที่เหลือ เหมือนบทที่ 13 ตรงแล้วเท่านั้นจึง `copy` ไป 0x80000 แล้วจึง jump
 
 **To do**
 

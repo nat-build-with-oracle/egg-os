@@ -33,8 +33,8 @@
 
 - ทุกอย่างผ่านใน**เครื่องจำลอง**เท่านั้น ยังไม่มีใครรันบนบอร์ดจริง
 - แต่ละส่วนยังเป็นโปรแกรมแยกกัน ยังไม่ได้รวมเป็น OS ตัวเดียว
-- ยังไม่มี network
-- บทที่ 1 ถึง 19 มีบทเรียนแล้ว แต่เขียนโดย AI และยังไม่มีคนเรียนจนจบ บทที่ 20 Network ยังไม่มีทั้งโค้ดและบทเรียน
+- network (บทที่ 20) ใช้ได้กับ USB LAN adapter จำลองชนิด CDC-ECM เท่านั้น adapter จริง (ASIX, Realtek) ยังไม่มี driver
+- ทั้ง 20 บทมีบทเรียนแล้ว แต่เขียนโดย AI และยังไม่มีคนเรียนจนจบ
 
 ## ลองเลย
 
@@ -74,7 +74,7 @@ just screen 7     # OS v1 ในหน้าต่าง พิมพ์คำ�
 ความรู้เรื่องนี้ในภาษาไทยมีน้อย เราเปิดทั้งหมดเพื่อให้ใครก็ได้เรียน ใช้ต่อ และทำให้ดีขึ้น ไม่ต้องเก่งมาก่อน งานที่ช่วยได้ทันที:
 
 - **มี Raspberry Pi 3:** รัน `just card 7` ใส่ SD card แล้วบอกเราว่าเห็นอะไร งานนี้มีค่าที่สุดตอนนี้
-- **เขียน C หรือ assembly ได้:** รวมทุกส่วนเป็น OS ตัวเดียว หรือเริ่มบทที่ 20 Network
+- **เขียน C หรือ assembly ได้:** รวมทุกส่วนเป็น OS ตัวเดียว หรือเขียน driver ของ LAN adapter จริง
 - **สอนหรือเขียนเก่ง:** ช่วยปรับบทเรียน หรือบอกเราว่าอ่านตรงไหนแล้วไม่เข้าใจ
 
 รายละเอียดอยู่ใน [CONTRIBUTING.md](CONTRIBUTING.md)
@@ -101,6 +101,6 @@ Hatcher ซึ่งเป็น AI เขียนโค้ดและหล�
 
 Egg OS is an operating system for the Raspberry Pi 3 written from its first instruction, with a course in Thai. Twenty small programs show each part: kernel start, UART, framebuffer console, shell, SD card, FAT32 read and write, boot menu with watchdog, timer interrupts, a preemptive scheduler, page tables and the MMU, system calls from EL0, I2C, SPI and a USB keyboard. No Linux, no library.
 
-**Seen in the emulator only (QEMU `raspi3ap`), nobody has run it on a real board yet.** The parts are still separate programs, not one system, and there is no network yet.
+**Seen in the emulator only (QEMU `raspi3ap`), nobody has run it on a real board yet.** The parts are still separate programs, not one system, and the network program knows only the emulated kind of USB LAN adapter.
 
 `python3 programs/pi.py prove` builds all of them, starts each in the emulator and checks what comes back. It needs QEMU, clang and lld. A translation of the course, a report from a real Raspberry Pi 3, or a pull request is welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Written by Hatcher, an AI, with Nat Weerawan. MIT License.

@@ -35,8 +35,9 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 | `18-i2c.c` | 0.5 KB | a TMP105 at address 0x48: `0000` at 0 degrees, `1900` at 25 |
 | `18-spi.c` | 0.5 KB | a flash memory answers with its number, EF 40 14 |
 | `19-usb.c` | 3 KB | a USB keyboard at the port of the board, with no other driver: port reset, descriptors, address, reports; typed `hello usb`, came `hello usb` |
+| `20-network.c` | 16 KB | a USB LAN adapter (CDC-ECM): DHCP, then a kernel of 40 KB by HTTP, CRC-32 right, started. Also over a wire that loses, turns round and damages frames. A wrong sum or a wrong length: nothing is started |
 
-What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`.
+What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`, `net-usb.h`, `net-ip.h`, `net-tcp.h`.
 
 **Nobody has run them on a real board yet.** What is different there, as far as we know:
 
@@ -44,6 +45,7 @@ What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down 
 - Bluetooth uses the same UART through GPIO 32 and 33, so the programs make inputs of these two.
 - The LED can be seen: GPIO 29 is the ACT LED of the 3 A+, on at 1 (`bcm2837-rpi-3-a-plus.dts` in Linux). Other boards have it elsewhere.
 - USB: the firmware has to be asked for its power, a slow keyboard (1.5 Mbit/s) and one behind a hub need more than these lines, and real devices take their time.
+- Network: most adapters one can buy (ASIX, Realtek) are not CDC-ECM and need a driver of their own; real ones are high speed, and on a 3 B or 3 B+ they sit behind a hub. 20 handles none of that.
 - `sd.h` has never spoken to a real card. **Use one without anything on it that you need.**
 
 **Learned:**
