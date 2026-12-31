@@ -112,7 +112,7 @@ CMD17 อ่าน 1 block: รอจนข้อมูลมา แล้วอ
 
 ### 8.1 Initialize
 
-[programs/sd.h:34](../programs/sd.h#L34)
+[programs/sd.h:52](../programs/sd.h#L52)
 
 ```c
 command(0x00000000, 0);
@@ -130,29 +130,29 @@ byte บนสุดคือหมายเลข command: `0x08020000` คื�
 
 ### 8.2 Read block
 
-[programs/sd.h:50](../programs/sd.h#L50)
+[programs/sd.h:67](../programs/sd.h#L67)
 
 ```c
-BLOCKS = 1 << 16 | 512;
 command(0x11220010, block * unit);
-while (!(INTERRUPT & 0x20)) {}
+if (!comes(0x20)) return 0;
 for (int i = 0; i < 128; i++) w[i] = DATA;
+return comes(2);
 ```
 
-`0x11220010` คือ CMD17 argument คือ block ที่ต้องการ รอจน controller แจ้งว่าข้อมูลมาแล้ว (`0x20`) แล้วอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte
+`0x11220010` คือ CMD17 argument คือ block ที่ต้องการ `comes` รอ bit ที่บอก ไม่เกิน 1 วินาที และตอบ 0 ถ้าเกิด error `0x20` คือข้อมูลมาแล้ว จากนั้นอ่าน `DATA` 128 ครั้ง ครั้งละ 4 byte `comes(2)` คือรับครบและ checksum ถูก
 
 ### 8.3 Write block
 
-[programs/sd.h:59](../programs/sd.h#L59)
+[programs/sd.h:74](../programs/sd.h#L74)
 
 ```c
 command(0x18220000, block * unit);
-while (!(INTERRUPT & 0x10)) {}
+if (!comes(0x10)) return 0;
 for (int i = 0; i < 128; i++) DATA = w[i];
-while (!(INTERRUPT & 2)) {}
+return comes(2);
 ```
 
-`0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `INTERRUPT & 2` คือ card เก็บข้อมูลเสร็จแล้ว
+`0x18220000` คือ CMD24 ข้อมูลไปทางตรงข้าม: CPU เขียน `DATA` 128 ครั้ง แล้วรอ `comes(2)` คือ card เก็บข้อมูลเสร็จแล้ว
 
 ## รันดู
 

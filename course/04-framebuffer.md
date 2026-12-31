@@ -66,10 +66,11 @@ mailbox คือ register ชุดหนึ่งที่ CPU กับ firmw
 | offset | ใช้ทำอะไร |
 |---|---|
 | +0x00 | อ่านคำตอบ |
-| +0x18 | สถานะ: bit 31 = เต็ม, bit 30 = ว่าง ยังไม่มีคำตอบ |
+| +0x18 | สถานะของช่องรับ: bit 30 = ว่าง ยังไม่มีคำตอบ |
+| +0x38 | สถานะของช่องส่ง: bit 31 = เต็ม ต้องรอก่อนเขียน |
 | +0x20 | เขียนเพื่อส่ง |
 
-ตามเอกสารของ firmware ช่องส่งมีสถานะของตัวเองที่ +0x38 โค้ดของเราดู bit 31 ที่ +0x18 ซึ่งเป็นสถานะของช่องรับ ในเครื่องจำลองทำงานได้
+ช่องรับกับช่องส่งมีสถานะแยกกัน ทุกการรอมีเวลาจำกัด 1 วินาที ถ้า firmware ไม่ตอบ โปรแกรมจะไม่ค้าง
 
 `ask` ใน `screen.h` เป็น array ที่มีคำขอหลายข้อต่อกัน แต่ละข้อเรียกว่า tag มีหมายเลข ขนาด และช่องว่างสำหรับคำตอบ เราขอขนาดจอ 640 x 480, 32 bit ต่อ pixel, ลำดับสี, ที่อยู่ของ framebuffer และ pitch (จำนวน byte ในหนึ่งแถว)
 
@@ -116,19 +117,19 @@ pixel หนึ่งใช้ 4 byte ส่วน pitch คือจำนว�
 
 ### 4.1 Mailbox
 
-[programs/screen.h:24](../programs/screen.h#L24)
+[programs/screen.h:26](../programs/screen.h#L26)
 
 ```c
-while (REG(MAILBOX + 0x18) & 0x80000000) {}
-REG(MAILBOX + 0x20) = (u32)(u64)ask | 8;
-while (REG(MAILBOX + 0x18) & 0x40000000) {}
+REG(MAILBOX + 0x20) = mine;
+while (answer != mine && micros() - begin < 1000000)
+  if (!(REG(MAILBOX + 0x18) & 0x40000000)) answer = REG(MAILBOX);
 ```
 
-รอจน mailbox ไม่เต็ม แล้วเขียน address ของ `ask` 4 bit ล่างว่างเพราะ align 16 byte จึงใช้ใส่ channel `8` firmware เขียนคำตอบกลับลงใน `ask`
+`mine` คือ address ของคำขอรวมกับ channel 8 ซึ่งใช้ 4 bit ล่างที่ว่างเพราะ align 16 byte เขียนที่ `MAILBOX + 0x20` แล้วรอ `answer` ที่เป็นของเรา ไม่เกิน 1 วินาที firmware เขียนคำตอบลงในคำขอเดิม
 
 ### 4.2 Framebuffer
 
-[programs/screen.h:28](../programs/screen.h#L28)
+[programs/screen.h:29](../programs/screen.h#L29)
 
 ```c
 base = ask[23] & 0x3FFFFFFF;

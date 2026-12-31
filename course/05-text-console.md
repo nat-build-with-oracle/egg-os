@@ -134,7 +134,7 @@ static const u8 font[95][8] = {
 
 ### 5.2 draw_char
 
-[programs/screen.h:34](../programs/screen.h#L34)
+[programs/screen.h:39](../programs/screen.h#L39)
 
 ```c
 const u8 *glyph = font[c - ' '];
@@ -149,7 +149,7 @@ for (u32 y = 0; y < 8; y++)
 
 ### 5.3 Cursor
 
-[programs/screen.h:47](../programs/screen.h#L47)
+[programs/screen.h:52](../programs/screen.h#L52)
 
 ```c
 if (c == '\n' || column == COLUMNS) { column = 0; row++; }
@@ -161,7 +161,7 @@ if (c >= ' ' && c <= '~') draw_char(c, column++, row);
 
 ### 5.4 Scroll
 
-[programs/screen.h:40](../programs/screen.h#L40)
+[programs/screen.h:45](../programs/screen.h#L45)
 
 ```c
 u64 end = base + (HEIGHT - 8) * pitch;

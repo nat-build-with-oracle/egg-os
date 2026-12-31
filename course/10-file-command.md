@@ -136,7 +136,7 @@ print(text);
 
 ### 10.3 write
 
-[programs/fat.h:76](../programs/fat.h#L76)
+[programs/fat.h:93](../programs/fat.h#L93)
 
 ```c
 do if (++c > disk.last) return 0; while (next(c));
