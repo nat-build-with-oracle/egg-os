@@ -102,7 +102,7 @@ def card_for(name):
         a, hangs, works = (summed(build(n) + ".img") for n in ("03-uart", "01-kernel", "13-works")); wrong = bytearray(works); wrong[100] ^= 1
         for more, b in (("-works", works), ("-wrong", wrong), ("", hangs)): make_card(os.path.join(work, name + more + ".card"), {"KERNELA.IMG": a, "KERNELB.IMG": b})
         return p
-    if name == "21-egg": return make_card(p, user_programs())
+    if name == "21-egg": return make_card(p, {**user_programs(), "BIG.TXT": b"x" * 70000})
     return make_card(p, {"HELLO.TXT": b"hello from outside\n", "LONG.TXT": LONG})
 
 def board(name, base, card=None):                           # what is plugged into the emulated board
@@ -192,11 +192,47 @@ def sdcard(pi):
     ok = bad["no card"] == "CMD8 000 no card, or it does not answer" and bad["a card of 8 blocks"].endswith("the card gave an error, or stopped answering")
     return s == "CMD8 1aa end 55aa type 0c block 9 wrong 000" and same and ok, s + (", and this computer finds the block in the image" if same else ", but the image does not have it") + f"; {bad}"
 def fat32(pi):
-    s = pi.hears("sum  ... \n"); l = s.strip().split("\n"); return "HELLO   TXT" in s and f"size {len(LONG):06x}" in s and s.endswith(f"end, sum {sum(LONG):08x}\n") and l[-1].count(">") == 2, " / ".join(l)
+    s = pi.hears("sum  ... \n"); l = s.strip().split("\n"); pi.__exit__(); bad = {}
+    for name in ("LONG.TXT", None):
+        card = card_for("09-fat32"); circle(card, name)
+        with Pi("09-fat32", pi.base, card) as wrong: bad[name] = wrong.hears("sum  ... \n" if name is None else "broken chain\n", 8).strip().split("\n")
+    file, root = bad.values(); ok = file[-1] == "0006 > broken chain" and root[-1] == l[-1]
+    return "HELLO   TXT" in s and f"size {len(LONG):06x}" in s and s.endswith(f"end, sum {sum(LONG):08x}\n") and l[-1].count(">") == 2 and ok, " / ".join(l) + f"; a file in a circle: {file[-1][:60]!r}; the root in a circle: {'it ends' if root[-1] == l[-1] else 'NO END'}"
+def circle(card, name):                                     # the first cluster of this file (None: of the root directory) leads to itself
+    sys.path.insert(0, here); from tree_proof import Fat, le
+    with open(card, "r+b") as f:
+        fat = Fat(f); first = {n: le(e[20:22]) << 16 | le(e[26:28]) for n, _, e, _ in fat.entries(fat.root)}.get(name, fat.root)
+        for k in range(fat.copies): f.seek((fat.fat + k * fat.length) * 512 + 4 * first); f.write(first.to_bytes(4, "little"))
+        if name is None:                                    # no place may say "the end": each free one is "deleted" now
+            for i in range((fat.data + (fat.root - 2) * fat.per) * 512, (fat.data + (fat.root - 1) * fat.per) * 512, 32):
+                f.seek(i)
+                if f.read(1) == b"\0": f.seek(i); f.write(b"\xe5")
 def files(pi):
     card = os.path.join(work, "10-files.card"); pi.shows(">"); pi.types("write note.txt kept on the card\r"); one = pi.shows("written"); pi.types("ls\r"); listed = pi.shows("NOTE    TXT"); pi.__exit__()
     with Pi("10-files", pi.base, card) as again: again.shows(">"); again.types("cat note.txt\r"); two = again.shows("kept on")
-    clean, text = judge(card, "NOTE.TXT"); return "written" in one and "NOTE    TXT 17" in listed and "kept on the card" in two and text == "kept on the card\n" and clean, f"after power off and on: {[l for l in two if 'kept' in l]}; this computer reads {text!r}, its fsck says {'clean' if clean else 'NOT clean'}"
+    full = make_card(os.path.join(work, "10-files-full.card"), {"BIG.TXT": b"x" * 70000}); before = root_full(full)          # the directory has no place left
+    with Pi("10-files", pi.base, full) as pi: pi.shows(">"); pi.types("write new.txt one\r"); no = pi.shows("is full"); pi.types("clear\r"); time.sleep(1); pi.types("cat big.txt\r"); big = pi.shows("too big")
+    left = root_full(full) - before; whole = judge(full, "BIG.TXT")[0]; refused = any("the card is full" in l for l in no) and any("too big" in l for l in big)
+    odd = os.path.join(work, "10-files-odd.card"); odd_card(odd)
+    with Pi("10-files", pi.base, odd) as pi: pi.shows(">"); pi.types("write new.txt one\r"); pi.shows("written")
+    kept = odd_card(odd, look=True)
+    clean, text = judge(card, "NOTE.TXT"); return refused and left == 0 and kept and whole and "written" in one and "NOTE    TXT 17" in listed and "kept on the card" in two and text == "kept on the card\n" and clean, f"after power off and on: {[l for l in two if 'kept' in l]}; this computer reads {text!r}, its fsck says {'clean' if clean else 'NOT clean'}; no place in the directory: refused {refused}, {left} clusters lost, fsck {'clean' if whole else 'NOT clean'}; the top 4 bits of the FAT and an FSInfo in block 7 {'as they have to be' if kept else 'WRONG'}"
+def odd_card(card, look=False):                             # FSInfo in block 7, something else in block 1, and top bits in the FAT that nobody may change. look: is all that right after a write?
+    sys.path.insert(0, here); from tree_proof import Fat, le
+    if not look: make_card(card, {})
+    with open(card, "r+b") as f:
+        fat = Fat(f); part = 2048; info = fat.read(part + 1)
+        if look: table = [le(fat.table[i:i + 4]) for i in range(8, 200, 4)]; return fat.read(part + 1) == b"not yours" + bytes(503) and fat.read(part + 7)[488:496] == b"\xff" * 8 and all(e >> 28 == 5 for e in table) and any(e == 0x5FFFFFFF for e in table)
+        f.seek((part + 7) * 512); f.write(info); f.seek((part + 1) * 512); f.write(b"not yours" + bytes(503)); f.seek(part * 512 + 48); f.write(b"\x07\0")
+        for k in range(fat.copies):
+            for c in range(2, 50): f.seek((fat.fat + k * fat.length) * 512 + 4 * c); f.write((le(fat.table[4 * c:4 * c + 4]) & 0x0FFFFFFF | 5 << 28).to_bytes(4, "little"))
+def root_full(card):                                        # puts an empty file into every free place of the root directory; how many clusters are in use
+    sys.path.insert(0, here); from tree_proof import Fat, le
+    with open(card, "r+b") as f:
+        fat = Fat(f); at = (fat.data + (fat.chain(fat.root)[-1] - 2) * fat.per) * 512; f.seek(at); places = f.read(fat.per * 512)
+        for i in range(0, len(places), 32):
+            if places[i] in (0, 0xE5): f.seek(at + i); f.write(f"FULL{i // 32:04}TXT".encode() + b"\x20" + bytes(20))
+        return sum(le(fat.table[i:i + 4]) & 0x0FFFFFFF != 0 for i in range(0, len(fat.table), 4))
 def egg(pi):
     card = os.path.join(work, "21-egg.card"); said = []; clock = lambda: (re.findall(r"\d\d:\d\d:\d\d$", pi.screen()[0]) or [""])[0]
     def has(what, limit=20): s = pi.shows(what, limit); said.append(any(what in l for l in s)); return s
@@ -208,6 +244,7 @@ def egg(pi):
     has("> echo typed while the clock runs"); two = clock(); ticks = "" < one < two
     command("ls", "PEEK    BIN"); command("write note.txt kept on the card", "written")
     command("run hello.bin", "hello from EL0")
+    command("cat big.txt", "bigger than 64 KB"); command("cat none.txt", "no such file")
     pi.types("clear\r"); peek = command("run peek.bin", "stopped: it touched the kernel, class 24 at 00080000")
     refused = "the kernel does not print its memory for me" in peek and "I have read the kernel" not in peek
     command("echo still here", "still here")

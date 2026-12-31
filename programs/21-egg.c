@@ -167,18 +167,20 @@ static int show(const struct entry *e, const char *_) {
 }
 static void ls(char *_) { u64 was = irq_off(); look(show, 0); irq_back(was); }
 
-static int fetch(const char *name, void *to, u32 room) {                // the size of the file, or -1
+enum { NO_FILE = -1, TOO_BIG = -2, BROKEN = -3 };
+static int fetch(const char *name, void *to, u32 room) {                // the size of the file, or why not
     u64 was = irq_off();
-    struct entry *e = find(name); int size = -1;
-    if (e && e->size < room) { size = e->size; file_read(e, to); }
+    struct entry *e = find(name); int size = NO_FILE;
+    if (e) size = e->size >= room ? TOO_BIG : file_read(e, to) ? (int)e->size : BROKEN;
     irq_back(was);
     return size;
 }
-static u8 text[MOST * 4096 + 1] BUFFER;
+static u8 text[MOST * 4096 + 512] BUFFER;               // a file is read in whole blocks
+static const char *why_not(int size) { return size == NO_FILE ? "no such file\n" : size == TOO_BIG ? "bigger than 64 KB\n" : "broken chain\n"; }
 
 static void cat(char *name) {
-    int size = fetch(name, text, sizeof text);
-    if (size < 0) { print("no such file\n"); return; }
+    int size = fetch(name, text, MOST * 4096 + 1);
+    if (size < 0) { print(why_not(size)); return; }
     text[size] = 0;
     print((char *)text);
 }
@@ -190,11 +192,11 @@ static void write(char *name) {                         // write note.txt hello
     while (*from) line[n++] = *from++;
     line[n++] = '\n';
     u64 was = irq_off(); int done = file_write(name, line, n); irq_back(was);
-    print(done ? "written\n" : "the card is full\n");
+    print(done ? "written\n" : sd_bad ? "the card does not answer\n" : "the card is full\n");
 }
 static void run_program(char *name) {                   // run hello.bin
-    int size = fetch(name, text, sizeof text);
-    if (size <= 0) { print("no program of that name, or bigger than 64 KB\n"); return; }
+    int size = fetch(name, text, MOST * 4096 + 1);
+    if (size <= 0) { print(size ? why_not(size) : "an empty file\n"); return; }
     struct task *t = &tasks[PROGRAM];
     u64 *space = space_for(text, size);
     u64 was = irq_off();                                // the timer must not see half a task
@@ -237,7 +239,7 @@ void main(void) {
     __asm__ volatile("msr cntkctl_el1, xzr");           // EL0 may not touch the timers
     __asm__ volatile("mrs %0, CurrentEL\n mrs %1, sctlr_el1" : "=r"(level), "=r"(control));
     print("OS v4\nEL"); print_number(level >> 2); print(", mmu "); print_number(control & 1); print(", cache "); print_number(control >> 2 & 1); print("\n");
-    if (!card) print("no FAT32 card\n");
+    if (!card) print(sd_bad ? "no card, or it does not answer\n" : "no FAT32 card\n");
     tasks[SHELL].space = l1; tasks[SHELL].state = READY;                // main goes on as the first task
     create(&tasks[CLOCK], (u64)clock_task, 0x345, l1);
     timer_on(100); uart_irq_on(); irq_on();

@@ -16,10 +16,12 @@ static void ls(char *_) { look(show, 0); }
 static void cat(char *name) {
     static char text[1 << 16] BUFFER;
     struct entry *e = find(name);
-    if (!e || e->size >= sizeof text) { print("no such file\n"); return; }
-    file_read(e, text);
+    if (!e) { print("no such file\n"); return; }
+    if (e->size >= sizeof text) { print("too big\n"); return; }
+    int whole = file_read(e, text);
     text[e->size] = 0;
     print(text);
+    if (!whole) print("broken chain\n");
 }
 static void write(char *name) {                     // write note.txt hello
     static char text[512] BUFFER; char *from = name; u32 n = 0;
@@ -27,7 +29,7 @@ static void write(char *name) {                     // write note.txt hello
     if (*from) *from++ = 0;
     while (*from) text[n++] = *from++;
     text[n++] = '\n';
-    print(file_write(name, text, n) ? "written\n" : "the card is full\n");
+    print(file_write(name, text, n) ? "written\n" : sd_bad ? "the card does not answer\n" : "the card is full\n");
 }
 
 static const struct command table[] = {
@@ -40,6 +42,6 @@ static const struct command table[] = {
 void main(void) {
     uart_on(); screen_on(); sd_on();
     print("OS v2\n");
-    if (!fat_on()) print("no FAT32 card\n");
+    if (!fat_on()) print(sd_bad ? "no card, or it does not answer\n" : "no FAT32 card\n");
     shell(table);
 }
