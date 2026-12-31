@@ -5,7 +5,7 @@ import html, json, os, re, sys, zlib
 sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from toc import read
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(root); _, _, loops = read("COURSE.md"); e = html.escape
-REPO = "https://github.com/nat-build-with-oracle/egg-os"; ORG = "https://github.com/Soul-Brews-Studio/"; RAW = "https://raw.githubusercontent.com/"; EMU, DRAWN, STORY = "ภาพ: เครื่องจำลอง", "ภาพ: วาดไว้ตอนออกแบบ", REPO + "/blob/main/STORY.md"
+REPO = "https://github.com/nat-build-with-oracle/egg-os"; ORG = "https://github.com/Soul-Brews-Studio/"; RAW = "https://raw.githubusercontent.com/"; ALL = REPO + "-systems/tree/main/"; EMU, DRAWN, STORY = "ภาพ: เครื่องจำลอง", "ภาพ: วาดไว้ตอนออกแบบ", REPO + "/blob/main/STORY.md"
 GIF = {n: RAW + p for n, p in {"rpi-vnc-boot": "wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/power-on.gif", "rpi-vnc-openwrt": "Soul-Brews-Studio/rpi-vnc-openwrt/pictures/power-on.gif", "rpi-vnc-baremetal": "wiki/Soul-Brews-Studio/rpi-vnc-baremetal/gallery/power-on.gif", "flow-os-pi": "Soul-Brews-Studio/flow-os-pi/main/docs/orb.jpg", "flow-os-wasm": "Soul-Brews-Studio/flow-os-wasm/main/web/og.jpg", "thai-stt-esp32": "laris-co/thai-stt-esp32/main/docs/listening.png"}.items()}
 S = "pictures/systems/"; D = "pictures/story/"; L = "course/pictures/large/"
 
@@ -31,12 +31,12 @@ MOMENTS = [
  ("12-31 10:07", "โค้ดจริงข้างทุกหัวข้อ", "ผังของแต่ละหัวข้อชี้ไปที่บรรทัดของโค้ดที่ทำสิ่งนั้น", "course/pictures/03-bus-2-code.png", "ภาพ: บทที่ 3 Bus", REPO + "/blob/main/course/03-bus.md", "อ่านบทที่ 3", L + "03-bus.png"),
  ("12-31 10:48", "Egg OS", "ระบบปฏิบัติการสำหรับ Raspberry Pi 3 ที่เราเขียนเองตั้งแต่คำสั่งแรก ไม่มี Linux ไม่มี library พร้อมหลักสูตรภาษาไทย 20 บท", "pictures/os-v2.png", EMU + " รัน programs/10-files.c", REPO, "ดูโค้ดบน GitHub"),
 ]
-SYSTEMS = [ # name, what, picture, source or None
+SYSTEMS = [ # name, what, picture, source
  ("Egg OS", "เริ่มจากคำสั่งแรก ไม่มี Linux ไม่มี library", "pictures/os-v2.png", REPO),
  ("rpi-vnc-boot", "จอ VNC บน Raspberry Pi OS", GIF["rpi-vnc-boot"], ORG + "rpi-vnc-boot"), ("rpi-vnc-openwrt", "จอ VNC บน OpenWrt ขนาด 13 MB", GIF["rpi-vnc-openwrt"], ORG + "rpi-vnc-openwrt"), ("rpi-vnc-baremetal", "จอ VNC แบบไม่มี Linux", GIF["rpi-vnc-baremetal"], ORG + "rpi-vnc-baremetal"),
  ("flow-os-pi", "พูด แล้วเห็นเป็นข้อความภาษาไทย", GIF["flow-os-pi"], ORG + "flow-os-pi"), ("flow-os-wasm", "Flow OS ในเบราว์เซอร์", GIF["flow-os-wasm"], ORG + "flow-os-wasm"), ("board-os-template", "จุดเริ่มสำหรับระบบใหม่ สามแบบ", D + "3-three-ways.jpg", ORG + "board-os-template"), ("thai-stt-esp32", "ถอดเสียงภาษาไทยบน ESP32", GIF["thai-stt-esp32"], "https://github.com/laris-co/thai-stt-esp32"),
- ("net-boot-pi", "Bootloader ที่โหลดระบบผ่านเครือข่าย", S + "net-boot-pi.jpg", None), ("ระบบที่ net-boot-pi โหลดมา", "ลูกเจี๊ยบขึ้นจอ แปลว่าโหลดครบและเริ่มได้", S + "net-boot-hello.jpg", None), ("cat-lab-wifi-stick", "จอ VNC ผ่าน Wi-Fi USB หรือสาย LAN", S + "cat-lab-wifi-stick.jpg", None), ("wasi-pi", "รัน WebAssembly โดยไม่มี Linux", S + "wasi-pi.jpg", None),
- ("hatcher-os", "ข้อความ MQTT โดยไม่มี Linux", S + "hatcher-os.jpg", None), ("voice-pi", "กดปุ่ม พูด แล้วข้อความขึ้นจอ", S + "voice-pi.jpg", None), ("browser-linux", "เบราว์เซอร์ให้ AI agent ใช้", S + "browser-linux.jpg", None), ("claw-pi และ claw-openwrt", "พูดกับบอร์ด แล้ว AI ตอบ", S + "claw-pi.jpg", None)]
+ ("net-boot-pi", "Bootloader ที่โหลดระบบผ่านเครือข่าย", S + "net-boot-pi.jpg", ALL + "bare-metal/net-boot-pi"), ("ระบบที่ net-boot-pi โหลดมา", "ลูกเจี๊ยบขึ้นจอ แปลว่าโหลดครบและเริ่มได้", S + "net-boot-hello.jpg", ALL + "bare-metal/net-boot-pi"), ("cat-lab-wifi-stick", "จอ VNC ผ่าน Wi-Fi USB หรือสาย LAN", S + "cat-lab-wifi-stick.jpg", ALL + "bare-metal/cat-lab-wifi-stick"), ("wasi-pi", "รัน WebAssembly โดยไม่มี Linux", S + "wasi-pi.jpg", ALL + "bare-metal/wasi-pi"),
+ ("hatcher-os", "ข้อความ MQTT โดยไม่มี Linux", S + "hatcher-os.jpg", ALL + "bare-metal/hatcher-os"), ("voice-pi", "กดปุ่ม พูด แล้วข้อความขึ้นจอ", S + "voice-pi.jpg", ALL + "bare-metal/voice-pi"), ("browser-linux", "เบราว์เซอร์ให้ AI agent ใช้", S + "browser-linux.jpg", ALL + "small-linux/browser-linux"), ("claw-pi", "พูดกับบอร์ด แล้ว AI ตอบ ไม่มี Linux", S + "claw-pi.jpg", ALL + "bare-metal/claw-pi"), ("claw-openwrt และ openwrt-gpu", "งานเดียวกันบน OpenWrt ชิปกราฟิกวาดลูกกลม (ภาพวาดตอนออกแบบ)", D + "4-talk-to-the-pi.jpg", ALL + "small-linux")]
 HELP = [(1, "ลองบน Raspberry Pi 3 ตัวจริง"), (2, "อ่านหลักสูตรแล้วบอกจุดที่ไม่เข้าใจ"), (3, "ตรวจและปรับบทเรียน"), (4, "รวมทุกส่วนเป็น OS ตัวเดียว"), (5, "Network: USB LAN adapter, DHCP, TCP"), (6, "USB keyboard ของจริง"), (7, "FAT32: ชื่อไฟล์ยาว, directory ย่อย"), (8, "ภาษาไทยบนจอ")]
 
 def slug(c): return f"{int(c['n']):02d}-" + re.sub(r"[^\w]+", "-", c["name"]).strip("-").lower()
@@ -60,7 +60,7 @@ def course():
             out.append(f'  <article class="chapter"><div><h4><a href="{REPO}/blob/main/course/{k}.md">{e(c["n"])}. {e(c["name"])}</a></h4><p>{e(", ".join(t[2] for t in c["topics"]))}</p></div><div class="pics">{pics}</div></article>')
         out.append("  </div>")
     return "\n".join(out)
-def card(n, w, i, src): return f'<div{" class=\'whole\'" if n == "Egg OS" else ""}>{zoom(i, i, n)}<h4>{e(n)}</h4><p>{e(w)}</p>' + (f'<p class="src"><a href="{e(src)}">Source code</a></p>' if src else '<p class="src">Source code ยังไม่เปิด</p>') + "</div>"
+def card(n, w, i, src): return f'<div{" class=\'whole\'" if n == "Egg OS" else ""}>{zoom(i, i, n)}<h4>{e(n)}</h4><p>{e(w)}</p>' + f'<p class="src"><a href="{e(src)}">Source code</a></p></div>'
 rows = re.findall(r"\{ ((?:0x[0-9A-F]{2}(?:, )?){8}) \}", open("programs/font.h").read()); assert len(rows) == 95
 font = {chr(32 + i): [int(v, 16) for v in r.split(", ")] for i, r in enumerate(rows) if re.match(r"[A-Z0-9:? ]", chr(32 + i))}
 moments = [dict(zip(("time", "title", "text", "img", "kind", "link", "more", "big"), ("2026-" + m[0], *m[1:]))) for m in MOMENTS]
