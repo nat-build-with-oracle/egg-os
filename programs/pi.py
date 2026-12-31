@@ -6,10 +6,12 @@ pi.py lan 07 [NAME] [off]  a folder for a network boot loader (net-boot-pi): the
 pi.py dis 01             its instructions
 Needs: Mac: brew install qemu llvm lld    Ubuntu, Debian: apt install qemu-system-arm clang lld llvm dosfstools mtools
 QEMU=/path/to/qemu-system-aarch64 takes another emulator. What passes here passes in the emulator, not on a board."""
-import contextlib, glob, hashlib, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zlib
+import contextlib, glob, hashlib, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request, zlib
 
 here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, ".work"); os.makedirs(work, exist_ok=True)
 HELPERS = {"13-works"}                                      # programs that only another one starts
+HIGH = {"13-menu", "20-network"}                            # bootloaders: they move to HOME, the kernel they load takes their place
+NET = {"url": "", "wire": ""}                               # for 20: the boot file that DHCP names; a folder for the sockets of the wire
 MAC = sys.platform == "darwin"
 class Missing(Exception): pass                              # something that this emulator does not have
 
@@ -28,11 +30,11 @@ def programs(which):                                        # "6", "06" or "06-k
 def build(name):
     if name == "12-bootloader": build("03-uart")            # the kernel that it carries
     base = os.path.join(work, name); source = next(name + e for e in (".c", ".S") if os.path.exists(os.path.join(here, name + e))); parts = [source] + ["start.S"] * source.endswith(".c"); script = open(os.path.join(here, "link.ld")).read()
-    if name == "13-menu": script = script.replace("0x80000;", "0x1000000;")     # it runs there, see HOME in boot.h and start.S
+    if name in HIGH: script = script.replace("0x80000;", "0x1000000;")     # it runs there, see HOME in boot.h and start.S
     open(base + ".ld", "w").write(script)
     for p in parts:
         subprocess.run([tool("clang"), "--target=aarch64-none-elf", "-mcpu=cortex-a53", "-O2", "-ffreestanding", "-mgeneral-regs-only", "-mstrict-align", "-mfix-cortex-a53-835769", "-Wall", "-Wno-main-return-type", "-Wno-unused-function",
-                        *(["-DHOME"] if name == "13-menu" and p == "start.S" else []), "-I", here, "-I", work, "-c", os.path.join(here, p), "-o", f"{base}.{p}.o"], check=True)
+                        *(["-DHOME"] if name in HIGH and p == "start.S" else []), "-I", here, "-I", work, "-c", os.path.join(here, p), "-o", f"{base}.{p}.o"], check=True)
     subprocess.run([tool("ld.lld"), "--fix-cortex-a53-843419", "-T", base + ".ld", *[f"{base}.{p}.o" for p in parts], "-o", base + ".elf"], check=True)
     subprocess.run([tool("llvm-objcopy"), "-O", "binary", base + ".elf", base + ".img"], check=True)
     return base
@@ -96,6 +98,11 @@ def board(name, base, card=None):                           # what is plugged in
     if name == "18-spi": more = ["-device", "w25q80bl,bus=spi"]
     if name == "19-usb": more = ["-device", "usb-kbd,bus=usb-bus.0,port=1"]
     if name == "19-keyboard": more = [o for d in ("usb-hub,id=hub,port=1", "usb-mouse,id=mouse,port=1.1", "usb-kbd,id=first,port=1.2") for o in ("-device", d + ",bus=usb-bus.0")]
+    if name == "20-network":                                # a USB LAN adapter, and behind it a network that QEMU plays
+        more = ["-device", "usb-net,netdev=n,bus=usb-bus.0,port=1,mac=52:54:00:12:34:56", "-netdev", "user,id=n" + (f",bootfile={NET['url']}" if NET["url"] else "")]
+        if NET["wire"]:                                     # every frame for the board goes out through one socket and comes back through another
+            for end in ("out", "back"): more += ["-chardev", f"socket,id={end},path={NET['wire']}/{end},server=on,wait=off"]
+            more += ["-object", "filter-redirector,id=f1,netdev=n,queue=tx,outdev=out", "-object", "filter-redirector,id=f2,netdev=n,queue=tx,indev=back"]
     if name == "11-level": more = ["-device", f"loader,addr={symbol(base, 'nothing'):#x},data=0xDEADBEEF,data-len=4"]      # rubbish in .bss, as after a warm start
     return [tool("qemu-system-aarch64"), "-M", "raspi3ap", *more, "-kernel", base + ".img"]
 CARDS = {"08-sdcard", "09-fat32", "10-files", "10-tree", "13-menu", "21-egg"}
@@ -217,6 +224,82 @@ def usb(pi):
     first = pi.hears("\n"); s = "sendkey "
     for k in ("h", "e", "l", "l", "o", "spc", "u", "s", "b"): pi.ask(s + k); time.sleep(.25)
     typed = pi.says(.5); return "class 3 keyboard" in first and typed == "hello usb", f"{first.strip()}; the emulated keyboard types 'hello usb', came: {typed!r}"
+@contextlib.contextmanager
+def web(files):                                             # the computer's side of 20: a small HTTP server on 127.0.0.1, which the board sees as 10.0.2.2
+    server = socket.create_server(("127.0.0.1", 0)); asked = []
+    def serve():
+        while True:
+            try: c = server.accept()[0]
+            except OSError: return
+            with c, contextlib.suppress(OSError):
+                c.settimeout(5); q = b""
+                while b"\r\n\r\n" not in q and (more := c.recv(4096)): q += more
+                asked.append(q.split(b"\r\n")[0].decode(errors="replace")); name = asked[-1].split(" ")[1] if " " in asked[-1] else ""
+                status, body, length = files.get(name, ("404 Not Found", b"no\n", None))
+                c.sendall(f"HTTP/1.0 {status}\r\nContent-Length: {len(body) if length is None else length}\r\n\r\n".encode() + body)
+    threading.Thread(target=serve, daemon=True).start()
+    try: yield server.getsockname()[1], asked
+    finally: server.close()
+
+def lying(f):                                               # an IPv4 frame that says it is 65535 byte long, with a right header checksum
+    head = bytearray(f[14:34]); head[2:4] = b"\xff\xff"; head[10:12] = b"\0\0"; total = sum(struct.unpack(">10H", head))
+    while total >> 16: total = (total & 0xFFFF) + (total >> 16)
+    head[10:12] = (~total & 0xFFFF).to_bytes(2, "big"); return f[:14] + bytes(head) + f[34:]
+
+def bad_wire(folder, done):                                 # a bad network between QEMU and the board: it loses, turns round and damages frames
+    ends = []
+    for end in ("out", "back"):
+        s = socket.socket(socket.AF_UNIX); s.connect(f"{folder}/{end}"); ends.append(s)
+    from_, to = ends
+    def send(frame): to.sendall(len(frame).to_bytes(4, "big") + frame)
+    def exactly(n):
+        b = b""
+        while len(b) < n:
+            more = from_.recv(n - len(b))
+            if not more: raise OSError
+            b += more
+        return b
+    def work():
+        data, held, offers = 0, None, 0
+        with contextlib.suppress(OSError):
+            while True:
+                f = exactly(int.from_bytes(exactly(4), "big")); ip = f[12:14] == b"\x08\x00"
+                if ip and f[23] == 17 and f[36:38] == b"\x00\x44":       # DHCP to the board
+                    offers += 1
+                    if offers == 1: done.append("lost a DHCP offer"); continue
+                if ip and f[23] == 6 and int.from_bytes(f[16:18], "big") > 40:       # TCP with data
+                    data += 1
+                    if data == 3: done.append("lost a segment"); continue
+                    if data == 6: held = f; continue
+                    if data == 9: done.append("damaged a segment"); f = f[:-1] + bytes([f[-1] ^ 1])
+                    if data == 12:                          # two frames that lie about their length, then the true one
+                        done.append("sent wrong lengths"); send(lying(f)); send(f[:60])
+                send(f)
+                if held and data > 6: done.append("turned two segments round"); send(held); held = None
+    threading.Thread(target=work, daemon=True).start()
+    return ends
+
+def network(pi):
+    pi.__exit__(); kernel = open(build("03-uart") + ".img", "rb").read(); tmp = os.path.join(work, "20-network.file")
+    open(tmp, "wb").write(kernel + bytes((i * 7 + i // 251) & 255 for i in range(40000))); good = summed(tmp); wrong = bytearray(good); wrong[20000] ^= 1
+    files = {"/good": ("200 OK", good, None), "/flip": ("200 OK", bytes(wrong), None), "/huge": ("200 OK", b"x" * 100, 99999999), "/cut": ("200 OK", good[:5000], len(good))}
+    texts = {}; done = []; size = f"got {len(good)} byte"; crc = f"crc {zlib.crc32(good[:-4]):08x} ok"
+    with web(files) as (port, asked), tempfile.TemporaryDirectory(dir="/tmp") as wire:
+        def boot(path, last, bad=False):
+            NET.update(url=f"http://10.0.2.2:{port}{path}", wire=wire if bad else "")
+            try:
+                with Pi("20-network", pi.base) as b:
+                    ends = bad_wire(wire, done) if bad else []
+                    s = b.hears(last, 60); word = b.word(0x80000); [e.close() for e in ends]; return s, word
+            finally: NET.update(url="", wire="")
+        clean, at = boot("/good", "Hello\n"); rough, at2 = boot("/good", "Hello\n", bad=True)
+        for path in ("/flip", "/huge", "/cut", "/none"): texts[path] = boot(path, "started\n")[0]
+    first = int.from_bytes(kernel[:4], "little"); again = lambda s: int(re.search(r"asked again (\d+)", s)[1]) if "asked again" in s else -1
+    head = f"mac 52:54:00:12:34:56\nip 10.0.2.15 router 10.0.2.2\nGET http://10.0.2.2:{port}/good\n"
+    ok = (all(s.startswith(head) and size in s and crc in s and s.endswith("Hello\n") for s in (clean, rough)) and at == at2 == first and again(clean) == 0 and again(rough) > 0 and len(done) == 5
+          and "wrong sum, nothing" in texts["/flip"] and "too long" not in texts["/flip"] and "not as long" in texts["/huge"] and "not as long" in texts["/cut"] and "HTTP 404: no file" in texts["/none"] and "GET /good HTTP/1.0" in asked)
+    short = lambda s: " / ".join(s.strip().split("\n")[3:])
+    return ok, f"mac, ip 10.0.2.15; clean: {short(clean)}; bad wire ({', '.join(done)}): {short(rough)}; " + "; ".join(f"{p}: {short(s)}" for p, s in texts.items())
 def usb_keyboard(pi):                                       # through a hub; unplugged and plugged in again, the hub too
     def until(what, limit=10):                              # all that came until these words
         end = time.time() + limit; s = ""
@@ -245,7 +328,7 @@ def tree(pi):                                               # in a file of its o
     sys.path.insert(0, here); import tree_proof; return tree_proof.proof(sys.modules[__name__], pi)
 PROOFS = {"01-kernel": kernel, "02-gpio": gpio, "03-uart": uart, "04-framebuffer": framebuffer, "05-console": console, "06-keyboard": keyboard, "07-shell": shell, "08-sdcard": sdcard, "09-fat32": fat32, "10-files": files, "10-tree": tree, "11-level": level,
           "12-bootloader": bootloader, "13-menu": menu, "14-interrupt": interrupt, "15-scheduler": scheduler, "16-mmu": mmu, "17-syscall": syscall, "18-i2c": i2c, "18-spi": spi, "19-usb": usb, "19-keyboard": usb_keyboard,
-          "21-egg": egg}
+          "20-network": network, "21-egg": egg}
 
 def prove(which):
     bad = 0; print("in the emulator, QEMU raspi3ap:")
@@ -353,7 +436,11 @@ if __name__ == "__main__":
     elif what == "run" and rest:
         name = programs(rest[0])[0]; base = build(name); shown = "screen" in rest; card = os.path.join(work, name + ".card") if name in CARDS else None
         if card and not os.path.exists(card): card_for(name)                                                                                    # it stays, so what you write stays
-        print(f"{name}, {os.path.getsize(base + '.img')} byte, in the emulator. Stop: Ctrl-A, then X", flush=True); q = [*board(name, base, card), "-serial", "mon:stdio", *([] if shown else ["-display", "none"])]; os.execv(q[0], q)
+        print(f"{name}, {os.path.getsize(base + '.img')} byte, in the emulator. Stop: Ctrl-A, then X", flush=True); line = ["-serial", "mon:stdio", *([] if shown else ["-display", "none"])]
+        if name == "20-network":                                # it wants a server: this one hands out program 03, with its sum
+            with web({"/kernel.img": ("200 OK", summed(build("03-uart") + ".img"), None)}) as (port, _):
+                NET["url"] = f"http://10.0.2.2:{port}/kernel.img"; sys.exit(subprocess.call([*board(name, base), *line]))
+        q = [*board(name, base, card), *line]; os.execv(q[0], q)
     elif what == "card" and rest: print(real_card(programs(rest[0])[0]))
     elif what == "lan" and rest: print(lan(programs(rest[0])[0], *[r for r in rest[1:] if r != "off"][:1], watchdog="off" if "off" in rest[1:] else "on"))
     elif what == "dis" and rest: subprocess.run([tool("llvm-objdump"), "-d", build(programs(rest[0])[0]) + ".elf"], check=True)

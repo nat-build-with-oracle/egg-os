@@ -40,8 +40,9 @@ They run in QEMU (`raspi3ap`, the Raspberry Pi 3 A+), on a Mac and on Linux. An 
 | `21-egg.c` | 31 KB | OS v4, one kernel: EL1, MMU and caches, keyboard by interrupt, a clock and the shell as tasks, `ls`, `cat`, `write` (still there after power off), and `run NAME` for a program from the card in EL0 with its own address space. The programs of `egg-user/`: one prints by system call, one is stopped for reading the kernel, one never gives way until Ctrl-C |
 | `19-usb.c` | 3 KB | a USB keyboard at the port of the board, with no other driver: port reset, descriptors, address, reports; typed `hello usb`, came `hello usb` |
 | `19-keyboard.c` | 12 KB | keyboards through a hub and a hub behind a hub (`usb.h`): Shift, symbols, key repeat, unplug and plug in again. `run 19` still starts the simple one; this one: `run 19-keyboard` |
+| `20-network.c` | 16 KB | a USB LAN adapter (CDC-ECM): DHCP, then a kernel of 40 KB by HTTP, CRC-32 right, started. Also over a wire that loses, turns round and damages frames. A wrong sum or a wrong length: nothing is started |
 
-What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `usb.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`. For Thai: `utf8.h`, `thai-screen.h`, `thai-line.h` and `thai-font.h`, which `../tools/thai-font.py` makes.
+What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down to EL1), `screen.h` with `font.h`, `line.h`, `shell.h`, `sd.h`, `fat.h`, `usb.h`, `boot.h`, `vectors.inc`, `irq.h`, `mmu.h`, `net-usb.h`, `net-ip.h`, `net-tcp.h`. For Thai: `utf8.h`, `thai-screen.h`, `thai-line.h` and `thai-font.h`, which `../tools/thai-font.py` makes.
 
 **What `10-tree` does not do, seen in the emulator only:**
 
@@ -58,6 +59,7 @@ What they share: `start.S` (core 0, stack, .bss), `pi.h` (registers, UART, down 
 - The LED can be seen: GPIO 29 is the ACT LED of the 3 A+, on at 1 (`bcm2837-rpi-3-a-plus.dts` in Linux). Other boards have it elsewhere.
 - USB: `19-usb.c` is the short one: it asks the firmware for the power, sets the FIFOs and waits for the plug, and takes a keyboard at the port of the board itself. `19-keyboard.c` has hubs, low speed and split transactions, too. No real keyboard or hub has been tried with either, and the lines for low speed and splits have never run: the emulator has no such devices.
 - The serial line: pin 15 is pulled up, so an open RX does not read as zeros.
+- Network: most adapters one can buy (ASIX, Realtek) are not CDC-ECM and need a driver of their own; real ones are high speed, and on a 3 B or 3 B+ they sit behind a hub. 20 handles none of that.
 - `sd.h` has never spoken to a real card. **Use one without anything on it that you need.**
 
 **Learned:**

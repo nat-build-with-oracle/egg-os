@@ -94,7 +94,7 @@ CPU มีระดับสิทธิ์ 4 ระดับ EL3 สูงส�
 
 ### 11.1 Boot ROM
 
-[programs/pi.py:225](../programs/pi.py#L225)
+[programs/pi.py:282](../programs/pi.py#L282)
 
 ```python
 FIRMWARE = ["bootcode.bin", "start.elf", "fixup.dat",
