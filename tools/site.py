@@ -30,6 +30,7 @@ MOMENTS = [
  ("12-31 08:54", "Bootloader ทีละขั้น", "แยก bootloader ของเราออกเป็น 13 ขั้น ตั้งแต่เปิดเครื่องจนระบบเริ่ม", D + "5-bootloader.jpg", DRAWN, STORY, "อ่านเรื่องเต็ม", L + "bootloader.png"),
  ("12-31 10:07", "โค้ดจริงข้างทุกหัวข้อ", "ผังของแต่ละหัวข้อชี้ไปที่บรรทัดของโค้ดที่ทำสิ่งนั้น", "course/pictures/03-bus-2-code.png", "ภาพ: บทที่ 3 Bus", REPO + "/blob/main/course/03-bus.md", "อ่านบทที่ 3", L + "03-bus.png"),
  ("12-31 10:48", "Egg OS", "ระบบปฏิบัติการสำหรับ Raspberry Pi 3 ที่เราเขียนเองตั้งแต่คำสั่งแรก ไม่มี Linux ไม่มี library พร้อมหลักสูตรภาษาไทย 20 บท", "pictures/os-v2.png", EMU + " รัน programs/10-files.c", REPO, "ดูโค้ดบน GitHub"),
+ ("12-31 15:17", "บอร์ดถาม AI เอง", "agent บน Raspberry Pi ตัวจริงถาม GLM-5.4 ตรงผ่านอินเทอร์เน็ต ไม่มีคอมพิวเตอร์ของเราอยู่ตรงกลาง คำถามสั้นได้คำตอบใน 5 วินาที", D + "4-talk-to-the-pi.jpg", DRAWN, STORY + "#15-claw-openwrt-และ-openwrt-gpu", "ดูขั้นตอน"),
 ]
 SYSTEMS = [ # name, what, picture, source
  ("Egg OS", "เริ่มจากคำสั่งแรก ไม่มี Linux ไม่มี library", "pictures/egg-v4.png", REPO),
