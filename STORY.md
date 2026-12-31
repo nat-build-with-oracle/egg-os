@@ -28,7 +28,7 @@ Flow OS เป็นระบบแรกของเราที่ไม่ม
 
 ## 31 ธันวาคม: เริ่มใหม่จากคำสั่งแรก
 
-![แผนที่ของ bootloader 13 ขั้น ตั้งแต่เปิดเครื่องจนระบบเริ่ม](pictures/story/5-bootloader.jpg)
+[![แผนที่ของ bootloader 13 ขั้น ตั้งแต่เปิดเครื่องจนระบบเริ่ม](pictures/story/5-bootloader.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/bootloader.png)
 
 เราเขียน bootloader ออกมาทีละขั้นเพื่ออธิบายว่ามันทำงานอย่างไร แล้วมีคนถามใน Facebook ว่า bootloader ไม่ใช่ OS แล้ว kernel, memory manager, scheduler, driver และ file system ที่เขียนเองอยู่ที่ไหน
 

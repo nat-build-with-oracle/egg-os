@@ -2,9 +2,13 @@
 
 Loop 1 Make it work · [← 5 Text console](05-text-console.md) · [สารบัญ](README.md) · [7 Shell →](07-shell.md)
 
-![บทที่ 6 Keyboard: Overview และผัง](pictures/06-keyboard-1-overview.png)
+[![บทที่ 6 Keyboard ทั้งบทในภาพเดียว](pictures/06-keyboard-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/06-keyboard.png)
 
-![บทที่ 6 Keyboard: โค้ดจริงของแต่ละหัวข้อ](pictures/06-keyboard-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 6 Keyboard: Overview และผัง](pictures/06-keyboard-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/06-keyboard.png)
+
+[![บทที่ 6 Keyboard: โค้ดจริงของแต่ละหัวข้อ](pictures/06-keyboard-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/06-keyboard.png)
 
 ## Overview
 

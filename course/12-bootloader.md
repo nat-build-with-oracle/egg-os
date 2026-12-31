@@ -2,9 +2,13 @@
 
 Loop 3 Bootloader · [← 11 Boot sequence](11-boot-sequence.md) · [สารบัญ](README.md) · [13 Boot menu →](13-boot-menu.md)
 
-![บทที่ 12 Bootloader: Overview และผัง](pictures/12-bootloader-1-overview.png)
+[![บทที่ 12 Bootloader ทั้งบทในภาพเดียว](pictures/12-bootloader-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/12-bootloader.png)
 
-![บทที่ 12 Bootloader: โค้ดจริงของแต่ละหัวข้อ](pictures/12-bootloader-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 12 Bootloader: Overview และผัง](pictures/12-bootloader-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/12-bootloader.png)
+
+[![บทที่ 12 Bootloader: โค้ดจริงของแต่ละหัวข้อ](pictures/12-bootloader-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/12-bootloader.png)
 
 ## Overview
 

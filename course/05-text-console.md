@@ -2,9 +2,13 @@
 
 Loop 1 Make it work · [← 4 Framebuffer](04-framebuffer.md) · [สารบัญ](README.md) · [6 Keyboard →](06-keyboard.md)
 
-![บทที่ 5 Text console: Overview และผัง](pictures/05-text-console-1-overview.png)
+[![บทที่ 5 Text console ทั้งบทในภาพเดียว](pictures/05-text-console-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/05-text-console.png)
 
-![บทที่ 5 Text console: โค้ดจริงของแต่ละหัวข้อ](pictures/05-text-console-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 5 Text console: Overview และผัง](pictures/05-text-console-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/05-text-console.png)
+
+[![บทที่ 5 Text console: โค้ดจริงของแต่ละหัวข้อ](pictures/05-text-console-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/05-text-console.png)
 
 ## Overview
 

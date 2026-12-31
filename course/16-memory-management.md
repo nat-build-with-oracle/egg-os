@@ -2,9 +2,13 @@
 
 Loop 4 Kernel ขั้นลึก · [← 15 Scheduler](15-scheduler.md) · [สารบัญ](README.md) · [17 System call →](17-system-call.md)
 
-![บทที่ 16 Memory management: Overview และผัง](pictures/16-memory-management-1-overview.png)
+[![บทที่ 16 Memory management ทั้งบทในภาพเดียว](pictures/16-memory-management-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/16-memory-management.png)
 
-![บทที่ 16 Memory management: โค้ดจริงของแต่ละหัวข้อ](pictures/16-memory-management-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 16 Memory management: Overview และผัง](pictures/16-memory-management-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/16-memory-management.png)
+
+[![บทที่ 16 Memory management: โค้ดจริงของแต่ละหัวข้อ](pictures/16-memory-management-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/16-memory-management.png)
 
 ## Overview
 

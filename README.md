@@ -51,7 +51,7 @@ just screen 7     # OS v1 ในหน้าต่าง พิมพ์คำ�
 
 ## หลักสูตร
 
-![หลักสูตรทั้ง 20 บทในภาพเดียว: 5 loop วางซ้ายไปขวา แต่ละบทเป็นหนึ่งแถบ](pictures/course.jpg)
+[![หลักสูตรทั้ง 20 บทในภาพเดียว: 5 loop วางซ้ายไปขวา แต่ละบทเป็นหนึ่งแถบ](pictures/course.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/course.png)
 
 **[เริ่มอ่านที่นี่](course/README.md)** แต่ละบทมีภาพรวม ผังจากบนลงล่าง โค้ดจริงพร้อมคำอธิบาย และงานที่ทำแล้วเห็นผล
 

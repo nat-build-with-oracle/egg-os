@@ -2,9 +2,13 @@
 
 Loop 2 File system · [← 9 FAT32](09-fat32.md) · [สารบัญ](README.md) · [11 Boot sequence →](11-boot-sequence.md)
 
-![บทที่ 10 File command: Overview และผัง](pictures/10-file-command-1-overview.png)
+[![บทที่ 10 File command ทั้งบทในภาพเดียว](pictures/10-file-command-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/10-file-command.png)
 
-![บทที่ 10 File command: โค้ดจริงของแต่ละหัวข้อ](pictures/10-file-command-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 10 File command: Overview และผัง](pictures/10-file-command-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/10-file-command.png)
+
+[![บทที่ 10 File command: โค้ดจริงของแต่ละหัวข้อ](pictures/10-file-command-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/10-file-command.png)
 
 ## Overview
 

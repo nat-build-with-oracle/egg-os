@@ -2,9 +2,13 @@
 
 Loop 1 Make it work · [← 1 Kernel](01-kernel.md) · [สารบัญ](README.md) · [3 Bus →](03-bus.md)
 
-![บทที่ 2 GPIO register: Overview และผัง](pictures/02-gpio-register-1-overview.png)
+[![บทที่ 2 GPIO register ทั้งบทในภาพเดียว](pictures/02-gpio-register-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/02-gpio-register.png)
 
-![บทที่ 2 GPIO register: โค้ดจริงของแต่ละหัวข้อ](pictures/02-gpio-register-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 2 GPIO register: Overview และผัง](pictures/02-gpio-register-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/02-gpio-register.png)
+
+[![บทที่ 2 GPIO register: โค้ดจริงของแต่ละหัวข้อ](pictures/02-gpio-register-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/02-gpio-register.png)
 
 ## Overview
 

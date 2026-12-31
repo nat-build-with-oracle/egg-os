@@ -2,9 +2,13 @@
 
 Loop 1 Make it work · [← 6 Keyboard](06-keyboard.md) · [สารบัญ](README.md) · [8 SD card →](08-sd-card.md)
 
-![บทที่ 7 Shell: Overview และผัง](pictures/07-shell-1-overview.png)
+[![บทที่ 7 Shell ทั้งบทในภาพเดียว](pictures/07-shell-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/07-shell.png)
 
-![บทที่ 7 Shell: โค้ดจริงของแต่ละหัวข้อ](pictures/07-shell-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 7 Shell: Overview และผัง](pictures/07-shell-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/07-shell.png)
+
+[![บทที่ 7 Shell: โค้ดจริงของแต่ละหัวข้อ](pictures/07-shell-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/07-shell.png)
 
 ## Overview
 

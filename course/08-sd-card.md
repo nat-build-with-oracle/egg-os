@@ -2,9 +2,13 @@
 
 Loop 2 File system · [← 7 Shell](07-shell.md) · [สารบัญ](README.md) · [9 FAT32 →](09-fat32.md)
 
-![บทที่ 8 SD card: Overview และผัง](pictures/08-sd-card-1-overview.png)
+[![บทที่ 8 SD card ทั้งบทในภาพเดียว](pictures/08-sd-card-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/08-sd-card.png)
 
-![บทที่ 8 SD card: โค้ดจริงของแต่ละหัวข้อ](pictures/08-sd-card-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 8 SD card: Overview และผัง](pictures/08-sd-card-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/08-sd-card.png)
+
+[![บทที่ 8 SD card: โค้ดจริงของแต่ละหัวข้อ](pictures/08-sd-card-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/08-sd-card.png)
 
 ## Overview
 

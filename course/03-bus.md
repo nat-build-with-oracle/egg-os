@@ -2,9 +2,13 @@
 
 Loop 1 Make it work · [← 2 GPIO register](02-gpio-register.md) · [สารบัญ](README.md) · [4 Framebuffer →](04-framebuffer.md)
 
-![บทที่ 3 Bus: Overview และผัง](pictures/03-bus-1-overview.png)
+[![บทที่ 3 Bus ทั้งบทในภาพเดียว](pictures/03-bus-strip.jpg)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/03-bus.png)
 
-![บทที่ 3 Bus: โค้ดจริงของแต่ละหัวข้อ](pictures/03-bus-2-code.png)
+<sub>กดที่ภาพเพื่อดูภาพใหญ่ แล้วกดซ้ำเพื่อขยาย</sub>
+
+[![บทที่ 3 Bus: Overview และผัง](pictures/03-bus-1-overview.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/03-bus.png)
+
+[![บทที่ 3 Bus: โค้ดจริงของแต่ละหัวข้อ](pictures/03-bus-2-code.png)](https://github.com/nat-build-with-oracle/egg-os/raw/main/course/pictures/large/03-bus.png)
 
 ## Overview
 
